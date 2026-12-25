@@ -62,7 +62,7 @@ jobs:
       - name: Test phone and desktop sizes in all three engines
         run: |
           for engine in chromium firefox webkit; do
-            BROWSER="$engine" AXE_SCRIPT="$RUNNER_TEMP/axe.min.js" .venv/bin/python manage.py test checks.browser
+            BROWSER="$engine" AXE_SCRIPT="$RUNNER_TEMP/axe.min.js" .venv/bin/python manage.py test checks.browser checks.journeys
           done
 
   services:
