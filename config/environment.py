@@ -134,3 +134,55 @@ def cache(debug, url):
         "KEY_PREFIX": urlsplit(url).netloc,
         "OPTIONS": {"socket_connect_timeout": 3, "socket_timeout": 3},
     }
+
+
+def default_market():
+    import pycountry
+
+    country = os.environ.get("DEFAULT_COUNTRY", "GB").strip().upper()
+    currency = os.environ.get("DEFAULT_CURRENCY", "GBP").strip().upper()
+    if not pycountry.countries.get(alpha_2=country):
+        raise ImproperlyConfigured("DEFAULT_COUNTRY requires a two-letter ISO country code.")
+    if not pycountry.currencies.get(alpha_3=currency):
+        raise ImproperlyConfigured("DEFAULT_CURRENCY requires a three-letter ISO currency code.")
+    return country, currency
+
+
+def stripe_prices(default_currency):
+    """Every advertised currency must have a distinct Stripe price."""
+    import pycountry
+
+    prices = {}
+    for pair in comma_list("STRIPE_PRICES"):
+        code, _, price = pair.partition(":")
+        code, price = code.strip().upper(), price.strip()
+        if (
+            pycountry.currencies.get(alpha_3=code) is None
+            or not price.startswith("price_")
+            or code in prices
+            or price in prices.values()
+        ):
+            raise ImproperlyConfigured("STRIPE_PRICES must list unique ISO:price_id entries.")
+        prices[code] = price
+    fallback = os.environ.get("STRIPE_PRICE_ID", "").strip()
+    if fallback:
+        if (
+            not fallback.startswith("price_")
+            or prices.get(default_currency, fallback) != fallback
+            or (default_currency not in prices and fallback in prices.values())
+        ):
+            raise ImproperlyConfigured("STRIPE_PRICE_ID conflicts with STRIPE_PRICES.")
+        prices[default_currency] = fallback
+    if prices and default_currency not in prices:
+        raise ImproperlyConfigured("Include DEFAULT_CURRENCY in STRIPE_PRICES.")
+    return prices
+
+
+def check_stripe(debug, live, secret, webhook, prices):
+    if live and (debug or not secret or not prices or not webhook):
+        raise ImproperlyConfigured("Live Stripe requires production settings, keys and prices.")
+    mode = "live" if live else "test"
+    if secret and not secret.startswith((f"sk_{mode}_", f"rk_{mode}_")):
+        raise ImproperlyConfigured("STRIPE_SECRET_KEY must match STRIPE_LIVE_MODE.")
+    if webhook and not webhook.startswith("whsec_"):
+        raise ImproperlyConfigured("Set STRIPE_WEBHOOK_SECRET to your endpoint signing secret.")

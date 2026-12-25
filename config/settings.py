@@ -45,6 +45,7 @@ INSTALLED_APPS = [
     "allauth",
     "allauth.account",
     "billing",
+    "regions",
 ]
 
 MIDDLEWARE = [
@@ -74,6 +75,7 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "config.context_processors.site",
+                "regions.context.preferences",
             ],
         },
     },
@@ -116,7 +118,14 @@ else:
     EMAIL_PORT = environment.integer("DJANGO_EMAIL_PORT", 465 if EMAIL_USE_SSL else 587, 1, 65535)
     EMAIL_TIMEOUT = 10
 
+DEFAULT_COUNTRY, DEFAULT_CURRENCY = environment.default_market()
+STRIPE_PRICES = environment.stripe_prices(DEFAULT_CURRENCY)
+STRIPE_PRICE_ID = STRIPE_PRICES.get(DEFAULT_CURRENCY, "")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "").strip()
-STRIPE_PRICE_ID = os.environ.get("STRIPE_PRICE_ID", "").strip()
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 STRIPE_LIVE_MODE = environment.flag("STRIPE_LIVE_MODE")
+environment.check_stripe(DEBUG, STRIPE_LIVE_MODE, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICES)
+
+ANALYTICS_ENABLED = environment.flag("ANALYTICS_ENABLED")
+ADVERTISING_ENABLED = environment.flag("ADVERTISING_ENABLED")
+PRIVACY_CONTACT_EMAIL = os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip()

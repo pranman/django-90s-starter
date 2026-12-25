@@ -75,6 +75,25 @@ class EnvironmentTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             environment.secret_key(False)
 
+    def test_prices_are_unique_with_a_default_and_known_currency(self):
+        os.environ["STRIPE_PRICES"] = "GBP:price_one,USD:price_two"
+        self.assertEqual(environment.stripe_prices("GBP")["USD"], "price_two")
+        for entries in ("GBP:price_a,USD:price_a", "GBP:price_a,ZZZ:price_b", "USD:price_a"):
+            os.environ["STRIPE_PRICES"] = entries
+            with self.assertRaises(ImproperlyConfigured):
+                environment.stripe_prices("GBP")
+        os.environ["DEFAULT_COUNTRY"] = "XX"
+        with self.assertRaises(ImproperlyConfigured):
+            environment.default_market()
+
+    def test_live_billing_requires_production_and_complete_settings(self):
+        for debug, live, key in ((True, True, "sk_live_x"), (True, False, "sk_live_x"),
+                                 (False, True, "sk_test_x")):
+            with self.assertRaises(ImproperlyConfigured):
+                environment.check_stripe(debug, live, key, "whsec_x", {"USD": "price_x"})
+        with self.assertRaises(ImproperlyConfigured):
+            environment.check_stripe(False, True, "sk_live_x", "", {})
+
 
 class AdminTests(TestCase):
     def test_staff_login_uses_account_policy_and_private_redirects(self):

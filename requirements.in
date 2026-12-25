@@ -1,6 +1,9 @@
 Django>=5.2,<5.3
 django-allauth>=65.23,<66
 psycopg[binary]>=3.2,<4
+pycountry>=24
 python-dotenv>=1.2,<2
 redis>=8.2,<9
+requests>=2.32,<3
+resend>=2
 stripe>=17.2,<18
