@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from .invoices import record_payment
 from .models import BillingAccount, WebhookReceipt
+from .signals import checkout_ready
 
 
 class BillingUnavailable(Exception):
@@ -150,7 +151,7 @@ def _ensure_customer(api, account, user):
             raise BillingUnavailable
 
 
-def checkout_url(user, currency):
+def checkout_url(user, currency, *, request=None):
     """Serialize attempts without holding a database transaction during Stripe I/O."""
     with transaction.atomic():
         user = get_user_model().objects.select_for_update().get(pk=user.pk)
@@ -167,7 +168,10 @@ def checkout_url(user, currency):
         account.checkout_lock_until = lease
         account.save(update_fields=["checkout_lock_until"])
     try:
-        return _checkout(account, user, currency)
+        url = _checkout(account, user, currency)
+        if request is not None:
+            checkout_ready.send(sender=BillingAccount, request=request, account=account)
+        return url
     finally:
         BillingAccount.objects.filter(pk=account.pk, checkout_lock_until=lease).update(
             checkout_lock_until=None,

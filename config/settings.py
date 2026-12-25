@@ -10,6 +10,7 @@ from . import environment
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=False, interpolate=False)
+from marketing.settings import *  # noqa: E402,F403
 
 DEBUG = environment.flag("DJANGO_DEBUG")
 SECRET_KEY = environment.secret_key(DEBUG)
@@ -48,6 +49,7 @@ INSTALLED_APPS = [
     "regions",
     "newsletter",
     "privacy",
+    "marketing",
 ]
 
 MIDDLEWARE = [
@@ -58,6 +60,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "allauth.account.middleware.AccountMiddleware",
+    "marketing.middleware.AttributionMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]

@@ -31,9 +31,13 @@ def advertising_enabled():
     return google_enabled() or meta_enabled()
 
 
+def renewals_enabled():
+    return advertising_enabled() and settings.TRACK_SUBSCRIPTION_RENEWALS
+
+
 def revision():
-    # A newly enabled recipient must never inherit a previous opt-in.
-    flags = (settings.ANALYTICS_ENABLED, google_enabled(), meta_enabled())
+    # A newly enabled recipient or event must never inherit a previous opt-in.
+    flags = (settings.ANALYTICS_ENABLED, google_enabled(), meta_enabled(), renewals_enabled())
     return NOTICE_VERSION + "." + "".join(str(int(flag)) for flag in flags)
 
 

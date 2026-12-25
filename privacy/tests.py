@@ -28,7 +28,7 @@ State = ErasureRequest.State
 
 @override_settings(
     ANALYTICS_ENABLED=True, ADVERTISING_ENABLED=True,
-    GOOGLE_ADS_ENABLED=True, META_CAPI_ENABLED=False,
+    GOOGLE_ADS_ENABLED=True, META_CAPI_ENABLED=False, TRACK_SUBSCRIPTION_RENEWALS=False,
 )
 class ConsentTests(TestCase):
     def choose(self, action="save", **fields):
@@ -73,6 +73,10 @@ class ConsentTests(TestCase):
     def test_tampered_cookie_and_changed_notice_fail_closed(self):
         self.choose("accept")
         old_revision = revision()
+        with self.settings(TRACK_SUBSCRIPTION_RENEWALS=True):
+            page = self.client.get(reverse("home"))
+            self.assertFalse(page.context["consent"].advertising)
+            self.assertContains(page, "automatic renewals")
         with self.settings(META_CAPI_ENABLED=True):
             page = self.client.get(reverse("home"))
             self.assertFalse(page.context["consent"].advertising)

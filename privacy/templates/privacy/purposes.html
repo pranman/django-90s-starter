@@ -1,6 +1,6 @@
 {% if analytics_available %}Optional analytics help us understand site usage.{% endif %}
 {% if advertising_available %}
-  With your permission, we share sign-up and subscription conversion data, including a hashed email,
+  With your permission, we share data about sign-ups and new subscriptions{% if track_renewals %} and automatic renewals{% endif %}, including a hashed email,
   with {% if google_available %}Google Ads{% endif %}{% if google_available and meta_available %} and {% endif %}{% if meta_available %}Meta{% endif %}
   to measure advertising.
 {% endif %}

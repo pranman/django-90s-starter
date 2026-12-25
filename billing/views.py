@@ -74,7 +74,7 @@ def _start_session(request, *, portal):
                 return redirect("billing:plans")
             url = services.portal_url(account)
         else:
-            url = services.checkout_url(user, preferred_currency(request))
+            url = services.checkout_url(user, preferred_currency(request), request=request)
     except services.PendingErasure:
         messages.error(request, "Withdraw your pending deletion request before subscribing.")
         return redirect("billing:plans")
