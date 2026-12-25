@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Privacy notice · {{ site_name }}{% endblock %}
+{% block content %}
+<article class="window">
+  <div class="titlebar">privacy.txt</div>
+  <div class="body stack">
+    <h1>Privacy notice</h1>
+    <p class="notice">Draft for {{ site_name }}. Before publication, identify the controller, registered address, effective date and relevant supervisory authority. Replace every example with the service’s actual practices.</p>
+    {% include "privacy/contact.html" %}
+    <h2>What we use and why</h2>
+    <p>We use your email, password hash, optional name, saved items, account settings and subscription status to provide your account and services under our agreement with you. Security controls use session records and temporary rate limits to protect accounts.</p>
+    <p>If you subscribe, Stripe processes payment details through its hosted pages. We retain customer and subscription identifiers, invoice references, amounts and currencies to manage access, renewals, refunds and accounting obligations.</p>
+    <p>We send account messages through our email provider. If you confirm newsletter signup, we use your email and consent record to send updates. Use the unsubscribe link in any newsletter to stop these messages. Opting out leaves your account and necessary service emails in place.</p>
+    <h2>Optional measurement</h2>
+    {% if analytics_available or advertising_available %}
+      <p>{% include "privacy/purposes.html" %}</p>
+      {% if advertising_available %}
+        <p>Conversion reports can include a hashed email for matching, an ad click identifier, an event identifier, time, plan, amount and currency. A hash can still be linked to you. These reports help us measure sign-ups and subscriptions.</p>
+      {% endif %}
+    {% else %}
+      <p>Optional tracking is disabled.</p>
+    {% endif %}
+    <p>You can withdraw permission in <a href="{% url 'privacy:preferences' %}">Cookie settings</a>. Withdrawal stops future consent-based processing and does not undo reports already sent.</p>
+    <h2>Providers and retention</h2>
+    <p>Service providers may include hosting, Stripe for payments and Resend for email. Specify the providers actually used, their locations, international transfer safeguards, legal bases and any legitimate interests here.</p>
+    <p>On deletion we remove account data subject to review. We may need to keep records required by law, a limited suppression record to prevent unwanted email and restricted backups until replacement. Specify the actual retention period or criteria for each category, including logs and backups, before launch.</p>
+    <h2>Your choices</h2>
+    <p>You can ask for access, correction, deletion, restriction or transfer of your data, object to processing or complain to the relevant data protection authority. We may need to verify your identity. You can also <a href="{% url 'privacy:erase' %}">request deletion while signed in</a>.</p>
+    <p>Describe any profiling or automated decisions, consequences, applicable rights and complaint procedures for your service here.</p>
+    <a href="{% url 'privacy:cookies' %}">Read the cookie notice</a>
+  </div>
+</article>
+{% endblock %}

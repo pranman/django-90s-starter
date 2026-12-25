@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Terms of use · {{ site_name }}{% endblock %}
+{% block content %}
+<article class="window">
+  <div class="titlebar pink">terms.txt</div>
+  <div class="body stack">
+    <h1>Terms of use</h1>
+    <p class="notice">Draft for {{ site_name }}. Insert the operator’s identity, registered address, effective date, eligible countries and age requirements before use.</p>
+    <h2>Accounts</h2>
+    <p>Use a valid email address, protect your sign-in details and report unauthorised access. Use the service lawfully and respect others’ privacy and intellectual property.</p>
+    <h2>Subscriptions and renewals</h2>
+    <p>Check the plan, currency, tax, renewal interval and total shown at checkout before subscribing. Recurring payments continue until cancellation. Manage your subscription from <a href="{% url 'billing:plans' %}">Plans</a>. A data deletion request does not automatically cancel a subscription.</p>
+    <p>Specify exactly when cancellation takes effect, what happens to paid access, how to request refunds, how price changes work and which withdrawal rights apply. Explain trial terms if offered.</p>
+    <h2>Using the service</h2>
+    <p>State what the service provides, ownership and permitted use of content, how disputes are handled, suspension rights, service limitations and how material changes will be notified. Include applicable law and consumer protections for each market.</p>
+    <p>Read the <a href="{% url 'privacy:policy' %}">privacy notice</a> to learn how we handle your information.</p>
+    {% include "privacy/contact.html" %}
+  </div>
+</article>
+{% endblock %}

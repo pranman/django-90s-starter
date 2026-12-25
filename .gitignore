@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/.local-mail/
 *.sqlite3
 *.sqlite3-*
 /media/

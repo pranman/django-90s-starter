@@ -1,0 +1,19 @@
+{% if not consent.decided and request.resolver_match.view_name != 'privacy:preferences' %}
+  {% if analytics_available or advertising_available %}
+    <aside class="shell notice stack" aria-label="Cookie choices">
+      <p><strong>Cookie choices</strong> · Essential cookies support sign-in and security.
+        {% include "privacy/purposes.html" %}
+        You can change this later in <a href="{% url 'privacy:preferences' %}">Cookie settings</a>.
+      </p>
+      <form method="post" action="{% url 'privacy:consent' %}" class="row">
+        {% csrf_token %}
+        <input type="hidden" name="revision" value="{{ notice_revision }}">
+        <input type="hidden" name="next" value="{{ request.path }}">
+        <button class="button" type="submit" name="action" value="reject">Reject optional</button>
+        <button class="button" type="submit" name="action" value="accept">Accept optional</button>
+        <a class="button" href="{% url 'privacy:preferences' %}">Manage choices</a>
+        <a href="{% url 'privacy:cookies' %}">Cookie details</a>
+      </form>
+    </aside>
+  {% endif %}
+{% endif %}

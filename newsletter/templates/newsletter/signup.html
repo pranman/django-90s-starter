@@ -1,0 +1,26 @@
+{% if newsletter_enabled %}
+<section class="window" id="newsletter" aria-labelledby="newsletter-heading">
+  <div class="titlebar yellow">newsletter.exe</div>
+  <div class="body grid-two">
+    <div class="stack">
+      <h2 id="newsletter-heading">Mail from {{ site_name }}</h2>
+      <p>Get occasional emails about new features, tips and offers. Anyone can join for free.</p>
+      <p class="muted">Unsubscribe in any issue. <a href="{% url 'privacy:policy' %}">Privacy notice</a></p>
+    </div>
+    <form method="post" action="{% url 'newsletter:signup' %}" class="stack">
+      {% csrf_token %}
+      <div>
+        <label for="newsletter-email">Email address</label>
+        <input id="newsletter-email" type="email" name="email" maxlength="254" required autocomplete="email"
+               value="{{ signup_form.email.value|default:'' }}" placeholder="you@example.com">
+        {% if signup_form.email.errors %}<div class="notice error" role="alert">{{ signup_form.email.errors }}</div>{% endif %}
+      </div>
+      <div>
+        <label><input type="checkbox" name="consent" required{% if signup_form.consent.value %} checked{% endif %}> I want the {{ site_name }} newsletter.</label>
+        {% if signup_form.consent.errors %}<p class="notice error" role="alert">Tick the box to request this newsletter.</p>{% endif %}
+      </div>
+      <div><button type="submit" class="button primary">Send confirmation link</button></div>
+    </form>
+  </div>
+</section>
+{% endif %}

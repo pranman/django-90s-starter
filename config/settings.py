@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "billing",
     "regions",
     "newsletter",
+    "privacy",
 ]
 
 MIDDLEWARE = [
@@ -77,6 +78,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "config.context_processors.site",
                 "regions.context.preferences",
+                "privacy.context_processors.consent",
             ],
         },
     },
@@ -113,6 +115,10 @@ NEWSLETTER_SENDER_ADDRESS = os.environ.get("NEWSLETTER_SENDER_ADDRESS", "").stri
 if DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     DEFAULT_FROM_EMAIL = "no-reply@example.invalid"
+    if environment.flag("DJANGO_DEV_FILE_MAIL"):
+        EMAIL_FILE_PATH = BASE_DIR / ".local-mail"
+        EMAIL_FILE_PATH.mkdir(mode=0o700, exist_ok=True)
+        EMAIL_BACKEND = "django.core.mail.backends.filebased.EmailBackend"
 else:
     EMAIL_BACKEND = "newsletter.mail.ResendBackend"
     DEFAULT_FROM_EMAIL = environment.required("DJANGO_DEFAULT_FROM_EMAIL")

@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Cookie settings · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar yellow">settings.exe</div>
+  <div class="body stack">
+    <h1>Cookie settings</h1>
+    <p>Essential storage supports secure sign-in, forms and preferences you request. You can use the service without optional tracking.</p>
+    {% if analytics_available or advertising_available %}
+      <p>{% include "privacy/purposes.html" %}</p>
+      <form method="post" action="{% url 'privacy:consent' %}" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="revision" value="{{ notice_revision }}">
+        {% if analytics_available %}
+          <label><input type="checkbox" name="analytics"{% if consent.analytics %} checked{% endif %}> Allow usage analytics</label>
+        {% endif %}
+        {% if advertising_available %}
+          <label><input type="checkbox" name="advertising"{% if consent.advertising %} checked{% endif %}> Allow advertising measurement</label>
+        {% endif %}
+        <p class="muted">We remember your choice for 180 days. Saving while signed in revokes previous permissions on other devices.</p>
+        <div class="row">
+          <button type="submit" class="button" name="action" value="reject">Reject optional</button>
+          <button type="submit" class="button" name="action" value="save">Save choices</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="notice">Only essential storage is in use. Optional tracking is turned off.</p>
+    {% endif %}
+    <div class="row">
+      <a href="{% url 'privacy:cookies' %}">Cookie details</a>
+      <a href="{% url 'privacy:policy' %}">Privacy notice</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

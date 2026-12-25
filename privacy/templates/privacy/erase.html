@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Data deletion · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">privacy.exe</div>
+  <div class="body stack">
+    <h1>Data deletion</h1>
+    {% if pending %}
+      <p class="notice">Awaiting review since {{ pending.requested_at|date:"j F Y" }}. Reference <strong>{{ pending.pk }}</strong>.</p>
+      <p>You can withdraw before review is complete. This won’t reverse actions already taken with external providers.</p>
+    {% else %}
+      <p>Ask us to erase the account for <strong>{{ user.email }}</strong>, saved items and associated data. We’ll check whether any records must be kept and reply by email.</p>
+    {% endif %}
+    <p><strong>Requesting deletion does not cancel a subscription.</strong> Check your <a href="{% url 'billing:plans' %}">billing settings</a> to stop renewals.</p>
+    <p class="muted">We may ask for your password to confirm. See the <a href="{% url 'privacy:policy' %}">privacy notice</a> for retention and contact details.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {% if pending %}
+        <button type="submit" name="action" value="withdraw" class="button">Withdraw request</button>
+      {% else %}
+        <label><input type="checkbox" name="confirm" required> I want this account and its data deleted after review.</label>
+        <button type="submit" name="action" value="request" class="button danger">Request deletion</button>
+      {% endif %}
+    </form>
+    <a href="{% url 'accounts:profile' %}">Back to profile</a>
+  </div>
+</section>
+{% endblock %}

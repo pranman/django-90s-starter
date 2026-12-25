@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Review deletion · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">privacy-admin.exe</div>
+  <div class="body stack">
+    <h1>Review deletion</h1>
+    <p>Account <strong>{{ case.user.email }}</strong> · Request {{ case.id }} · {{ case.requested_at }}</p>
+    <p class="notice">Erasure is permanent. Check Stripe, open Checkout sessions, newsletter deliveries, advertising providers, other processors, exports, logs and backups. Follow your retention policy before submitting.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button type="submit" class="button danger">Apply final decision</button>
+    </form>
+    <a href="{% url 'admin:privacy_erasurerequest_changelist' %}">Return without changes</a>
+  </div>
+</section>
+{% endblock %}

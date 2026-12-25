@@ -1,0 +1,5 @@
+{% if privacy_contact %}
+  <p>Contact <a href="mailto:{{ privacy_contact }}">{{ privacy_contact }}</a> for help, including requests without an account.</p>
+{% else %}
+  <p class="notice">This starter has no public contact address yet. The site operator must provide one before launch.</p>
+{% endif %}

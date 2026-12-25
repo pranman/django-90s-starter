@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Cookie notice · {{ site_name }}{% endblock %}
+{% block content %}
+<article class="window">
+  <div class="titlebar yellow">cookies.txt</div>
+  <div class="body stack">
+    <h1>Cookie notice</h1>
+    <p class="notice">Draft for {{ site_name }}. Confirm storage lifetimes, processors, effective date and any additional uses before publication.</p>
+    <h2>Essential storage</h2>
+    <p><strong>sessionid</strong> identifies a server session for sign-in, account recovery and country or currency choices you make. It normally expires at browser close for sign-in unless you choose to be remembered. Persistent sessions last up to two weeks by default.</p>
+    <p><strong>csrftoken</strong> helps prevent unauthorised form submissions. Django refreshes this security cookie when a form needs it. Its default lifetime is 364 days.</p>
+    <p><strong>messages</strong> carries temporary feedback, such as confirmation of a saved setting, until the next page displays it.</p>
+    <p><strong>dialup.theme</strong> stores your selected colour theme for this tab. It uses session storage only after you choose a theme.</p>
+    <p><strong>privacy_choices</strong> remembers refusal or a reference to your permission record for 180 days. You can change your decision at any time.</p>
+    <h2>Optional uses</h2>
+    {% if analytics_available or advertising_available %}
+      <p>{% include "privacy/purposes.html" %}</p>
+      {% if advertising_available %}
+        <p>Approved advertising reports may use an ad click identifier, event reference, timestamp, subscription amount, currency and hashed email. We check permission before sending each report.</p>
+      {% endif %}
+    {% else %}
+      <p>No optional analytics or advertising measurement is enabled.</p>
+    {% endif %}
+    <p>External payment pages may use their own security or fraud prevention technologies. Check the provider’s notice when you visit those pages.</p>
+    <p>Changing your preferences here also updates our server records. Clearing browser storage alone cannot withdraw a previous server-side permission. If you lost access to the browser, sign in to withdraw or contact us.</p>
+    <div class="row">
+      <a class="button" href="{% url 'privacy:preferences' %}">Cookie settings</a>
+      <a href="{% url 'privacy:policy' %}">Privacy notice</a>
+    </div>
+    {% include "privacy/contact.html" %}
+  </div>
+</article>
+{% endblock %}

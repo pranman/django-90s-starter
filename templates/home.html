@@ -46,7 +46,7 @@
                 <div><h3>{{ pick.title }}</h3><p>{{ pick.detail }}</p></div>
               </div>
               <div class="row">
-                <button type="button" class="button small" data-next hidden>Shuffle ↻</button>
+                <button type="button" class="button small" data-next hidden>Next pick →</button>
                 {% if user.is_authenticated %}
                   <form method="post" action="{% url 'save' pick.key %}">{% csrf_token %}<button class="button small mint">Save pick</button></form>
                 {% else %}
@@ -85,4 +85,5 @@
     </div>
   </section>
 </div>
+{% include "newsletter/signup.html" %}
 {% endblock %}

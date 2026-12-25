@@ -14,5 +14,7 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     path("billing/", include("billing.urls")),
     path("region/", include("regions.urls")),
+    path("privacy/", include("privacy.urls")),
+    path("newsletter/", include("newsletter.urls")),
     path("", include("pages.urls")),
 ]

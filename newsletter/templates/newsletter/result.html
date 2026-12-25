@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Newsletter · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar yellow">newsletter.exe</div>
+  <div class="body stack">
+  {% if state == "requested" %}
+    <h1>Check your inbox</h1>
+    <p>If this address can join, you’ll receive a confirmation link. It expires in 24 hours.</p>
+    <p>Already subscribed? You’re all set.</p>
+  {% elif state == "confirm" %}
+    <h1>One last click</h1>
+    <p>Confirm to receive occasional emails about new features, tips and offers from {{ site_name }}. Unsubscribe in any issue.</p>
+    <form method="post">{% csrf_token %}<button class="button primary" type="submit">Confirm subscription</button></form>
+  {% elif state == "confirmed" %}
+    <h1>You’re on the list!</h1>
+    <p>The next {{ site_name }} newsletter will arrive in your inbox.</p>
+  {% elif state == "unsubscribe" %}
+    <h1>Leave the newsletter?</h1>
+    <p>You’ll stop receiving newsletters from {{ site_name }}. This won’t change your account or billing plan.</p>
+    <form method="post">{% csrf_token %}<button class="button primary" type="submit">Unsubscribe</button></form>
+  {% elif state == "stopped" %}
+    <h1>You’re off the list</h1>
+    <p>We’ve stopped newsletter emails for this subscription. Account and billing messages are separate.</p>
+  {% elif state == "paused" %}
+    <h1>Signups are paused</h1>
+    <p>Please try again later.</p>
+  {% else %}
+    <h1>This link is no longer active</h1>
+    <p>It may have expired or already been used. <a href="{% url 'newsletter:signup' %}">Request a new link</a>.</p>
+  {% endif %}
+    <div><a class="button" href="{% url 'home' %}">Back home</a></div>
+  </div>
+</section>
+{% endblock %}
