@@ -20,6 +20,32 @@ urlpatterns = [
 
 @override_settings(ROOT_URLCONF=__name__, DEFAULT_COUNTRY="GB", DEFAULT_CURRENCY="GBP", STRIPE_PRICES={})
 class AppPageTests(TestCase):
+    @override_settings(
+        BILLING_DEMO_ENABLED=True, STRIPE_LIVE_MODE=False, STRIPE_PRICE_ID="",
+        STRIPE_SECRET_KEY="", STRIPE_WEBHOOK_SECRET="", STRIPE_PRICES={},
+    )
+    def test_checkout_keeps_only_an_explicit_demo_currency_across_cookie_choices(self):
+        demo = reverse("billing:demo")
+        for name in ("billing:plans", "billing:demo"):
+            path = reverse(name)
+            safe = f"{path}?currency=EUR"
+            page = self.client.get(safe + "&gclid=ignore")
+            self.assertEqual(page.context["cookie_return_path"], safe)
+            for extra, target in (("&token=ignore", safe), ("&currency=USD", path)):
+                result = self.client.post(reverse("privacy:consent"), {
+                    "action": "reject", "next": safe + extra,
+                })
+                self.assertEqual(result.url, target)
+        response = self.client.post(reverse("regions:select"), {
+            "back": "billing:demo", "country": "US", "currency": "USD",
+        })
+        self.assertRedirects(response, demo)
+        self.assertContains(self.client.get(demo), "US$12.99")
+        with self.settings(BILLING_DEMO_ENABLED=False):
+            self.assertIsNone(page_path("billing:demo"))
+            plans = reverse("billing:plans")
+            self.assertEqual(self.client.get(plans + "?currency=EUR").context["cookie_return_path"], plans)
+
     def test_one_setting_registers_a_public_page_for_every_return_flow(self):
         planner_path = reverse("planner:index")
         initial = self.client.get(planner_path)

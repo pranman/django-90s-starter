@@ -1,0 +1,10 @@
+<div>
+  <p class="label" id="monthly-price">Monthly price</p>
+  <div role="group" aria-labelledby="monthly-price" class="demo-prices">
+    {% for code, price in demo.options %}
+      <a href="?currency={{ code }}"{% if code == demo.currency %} aria-current="true"{% endif %}>
+        <span>{{ code }}</span> <strong>{{ price }}</strong>
+      </a>
+    {% endfor %}
+  </div>
+</div>

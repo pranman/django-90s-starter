@@ -4,6 +4,7 @@ from urllib.parse import parse_qs, urlencode
 
 from django.urls import Resolver404, resolve, reverse
 
+from billing import demo
 from config.navigation import page_path
 
 POPUP_PAGES = {
@@ -27,22 +28,32 @@ def _view_name(path):
         return None
 
 
-def return_path(name, query=""):
-    if name not in RETURN_PAGES:
-        return page_path(name) or reverse("privacy:preferences")
-    path = reverse(name)
-    key = RETURN_KEYS.get(name)
-    if not key or not query:
-        return path
+def _single_value(query, key):
     try:
         requested = parse_qs(query, keep_blank_values=True, max_num_fields=32).get(key, [])
     except ValueError:
+        return None
+    return requested[0] if len(requested) == 1 else None
+
+
+def return_path(name, query=""):
+    if name not in RETURN_PAGES:
+        path = page_path(name)
+        if not path:
+            return reverse("privacy:preferences")
+        if query and name in {"billing:demo", "billing:plans"} and demo.enabled():
+            code = _single_value(query, "currency")
+            if code in demo.MONTHLY_PRICES:
+                return f"{path}?currency={code}"
         return path
-    if len(requested) != 1:
+    path = reverse(name)
+    key = RETURN_KEYS.get(name)
+    target = _single_value(query, key) if key and query else None
+    if not target:
         return path
-    route = requested[0] if key == "back" else _view_name(requested[0])
+    route = target if key == "back" else _view_name(target)
     canonical = page_path(route)
-    if canonical and (key == "back" or requested[0] == canonical):
+    if canonical and (key == "back" or target == canonical):
         target = route if key == "back" else canonical
         return path + "?" + urlencode({key: target}, safe="/:")
     return path

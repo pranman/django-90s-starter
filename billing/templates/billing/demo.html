@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{% if simulated %}Payment simulated{% else %}Demo checkout{% endif %} · {{ site_name }}{% endblock %}
+{% block extra_head %}
+  <link rel="stylesheet" href="{% static 'css/checkout.css' %}">
+{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar{% if not simulated %} pink{% endif %}">checkout.exe · local demo</div>
+  <div class="body stack">
+    {% if simulated %}
+      <h1>Payment simulated</h1>
+      <p>No money was taken. No subscription was created and your access is unchanged.</p>
+    {% else %}
+      <h1>Review your subscription</h1>
+      <p>This demo skips Stripe. You won’t be charged or subscribed.</p>
+      {% include "billing/_prices.html" %}
+    {% endif %}
+    <div class="panel stack demo-summary">
+      <div class="row">
+        <img src="{% static 'art/computer.svg' %}" width="65" height="60" alt="">
+        <div>
+          <h2>{{ demo.name }}</h2>
+          <p>Monthly subscription</p>
+        </div>
+      </div>
+      <div class="row demo-total">
+        <strong>Monthly total ({{ demo.currency }})</strong>
+        <strong>{{ demo.price }}</strong>
+      </div>
+    </div>
+    {% if simulated %}
+      <div class="row demo-actions">
+        <a class="button primary" href="{% url 'billing:demo' %}?currency={{ demo.currency }}">Try again</a>
+        <a href="{% url 'billing:plans' %}?currency={{ demo.currency }}">Back to plans</a>
+      </div>
+    {% else %}
+      <form class="row demo-actions" action="{% url 'billing:demo' %}" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="currency" value="{{ demo.currency }}">
+        <button type="submit" class="button primary" name="action" value="simulate">Simulate payment</button>
+        <a href="{% url 'billing:plans' %}?currency={{ demo.currency }}">Cancel</a>
+      </form>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

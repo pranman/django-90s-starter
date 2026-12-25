@@ -6,16 +6,18 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
-from django.http import HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST, require_safe
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
+from django.views.decorators.http import require_http_methods, require_POST, require_safe
 
 from regions.context import preferred_currency
 
 from . import services
 from .access import configured, has_paid_access
+from .demo import MONTHLY_PRICES, PRODUCT_NAME, formatted_monthly_price
+from .demo import enabled as _demo_enabled
 from .models import BillingAccount
 
 logger = logging.getLogger(__name__)
@@ -27,16 +29,63 @@ def _account(user):
     ).first()
 
 
+def _demo_product(request):
+    codes = request.GET.getlist("currency")
+    if request.method == "POST":
+        submitted = request.POST.getlist("currency")
+        if not submitted or (codes and codes != submitted):
+            return None
+        codes = submitted
+    if not codes:
+        preferred = preferred_currency(request)
+        codes = [preferred if preferred in MONTHLY_PRICES else "GBP"]
+    if len(codes) != 1 or codes[0] not in MONTHLY_PRICES:
+        return None
+    currency = codes[0]
+    return {
+        "name": PRODUCT_NAME,
+        "currency": currency,
+        "price": formatted_monthly_price(currency),
+        "options": [(code, formatted_monthly_price(code)) for code in MONTHLY_PRICES],
+    }
+
+
 @never_cache
 @require_safe
 def plans(request):
+    demo = None
+    if _demo_enabled():
+        demo = _demo_product(request)
+        if not demo:
+            return HttpResponseBadRequest("Choose a valid demo currency.")
     user = request.user
     return render(request, "billing/plans.html", {
+        "demo": demo,
         "account": _account(user) if user.is_authenticated else None,
         "is_pro": has_paid_access(user),
         "configured": configured(),
         "live": settings.STRIPE_LIVE_MODE,
     })
+
+
+@never_cache
+@require_http_methods(["GET", "HEAD", "POST"])
+@csrf_protect
+def demo(request):
+    if not _demo_enabled():
+        raise Http404
+    product = _demo_product(request)
+    if not product:
+        return HttpResponseBadRequest("Choose a valid demo currency.")
+    simulated = request.method == "POST"
+    if simulated and (
+        request.POST.getlist("action") != ["simulate"]
+        or request.POST.keys() - {"action", "currency", "csrfmiddlewaretoken"}
+        or request.FILES
+    ):
+        return HttpResponseBadRequest("Invalid demo request.")
+    # The result exists only in this response. No billing or entitlement writes.
+    return render(request, "billing/demo.html", {"demo": product, "simulated": simulated})
 
 
 @never_cache

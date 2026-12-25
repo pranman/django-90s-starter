@@ -1,0 +1,18 @@
+{% load static %}
+<section class="panel stack">
+  <h2>Free</h2>
+  <p>Save trips and music picks to your own workspace.</p>
+  {% if demo %}
+    <div class="row free-art">
+      <img src="{% static 'art/train.svg' %}" width="84" height="68" alt="">
+      <img src="{% static 'art/tape.svg' %}" width="106" height="68" alt="">
+    </div>
+  {% endif %}
+  <div class="row">
+    {% if user.is_authenticated %}
+      <a class="button" href="{% url 'workspace' %}">Open workspace</a>
+    {% else %}
+      <a class="button" href="{% url 'accounts:signup' %}">Create an account</a>
+    {% endif %}
+  </div>
+</section>

@@ -146,6 +146,13 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "").strip()
 STRIPE_LIVE_MODE = environment.flag("STRIPE_LIVE_MODE")
 environment.check_stripe(DEBUG, STRIPE_LIVE_MODE, STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET, STRIPE_PRICES)
 
+# A local walkthrough must never compete with a configured Stripe checkout.
+BILLING_DEMO_ENABLED = (
+    DEBUG
+    and not (STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET or STRIPE_PRICES or STRIPE_LIVE_MODE)
+    and ("BILLING_DEMO_ENABLED" not in os.environ or environment.flag("BILLING_DEMO_ENABLED"))
+)
+
 ANALYTICS_ENABLED = environment.flag("ANALYTICS_ENABLED")
 ADVERTISING_ENABLED = environment.flag("ADVERTISING_ENABLED")
 PRIVACY_CONTACT_EMAIL = os.environ.get("PRIVACY_CONTACT_EMAIL", "").strip()

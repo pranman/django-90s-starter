@@ -65,7 +65,7 @@ jobs:
       - name: Test phone and desktop sizes in all three engines
         run: |
           for engine in chromium firefox webkit; do
-            BROWSER="$engine" AXE_SCRIPT="$RUNNER_TEMP/axe.min.js" .venv/bin/python manage.py test checks.browser checks.journeys checks.staff
+            BROWSER="$engine" AXE_SCRIPT="$RUNNER_TEMP/axe.min.js" .venv/bin/python manage.py test checks.browser checks.journeys checks.staff checks.checkout
           done
 
   services:
@@ -123,6 +123,9 @@ jobs:
           assert client.get("/").status_code == 301
           page = client.get("/", secure=True)
           assert page.status_code == 200
+          assert client.get("/billing/demo/", secure=True).status_code == 404
+          plans = client.get("/billing/", secure=True)
+          assert plans.status_code == 200 and b"Try checkout" not in plans.content
           asset = static("css/dialup.css")
           assert asset != "/static/css/dialup.css" and asset.encode() in page.content
           PY

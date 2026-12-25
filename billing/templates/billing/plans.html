@@ -1,31 +1,30 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Plans · {{ site_name }}{% endblock %}
+{% block extra_head %}
+  {% if demo %}<link rel="stylesheet" href="{% static 'css/checkout.css' %}">{% endif %}
+{% endblock %}
 {% block content %}
 <section class="window">
   <div class="titlebar yellow">plans.exe</div>
   <div class="body stack">
     <h1>Choose your plan</h1>
-    {% if not configured %}
+    {% if demo %}
+      <p><strong>Local demo.</strong> Preview checkout without a card or a charge.</p>
+    {% elif not configured %}
       <p class="notice">Subscriptions are off. You can still use the free workspace.</p>
     {% elif not live %}
       <p class="notice">Stripe test mode. Use test cards only. No real payments are taken.</p>
     {% endif %}
-    <div class="grid-two">
-      <section class="panel stack">
-        <h2>Free</h2>
-        <p>Save trips and music picks to your own workspace.</p>
-        <div class="row">
-          {% if user.is_authenticated %}
-            <a class="button" href="{% url 'workspace' %}">Open workspace</a>
-          {% else %}
-            <a class="button" href="{% url 'accounts:signup' %}">Create an account</a>
-          {% endif %}
-        </div>
-      </section>
-      <section class="panel stack">
-        <h2>Pro</h2>
+    <div class="grid-two{% if demo %} demo-plans{% endif %}">
+      {% if not demo %}{% include "billing/_free_plan.html" %}{% endif %}
+      <section class="panel stack pro-plan">
+        <h2>{% if demo %}{{ demo.name }}{% else %}Pro{% endif %}</h2>
         <p>Everything in Free, plus a downloadable JSON export of your saved picks.</p>
-        {% if is_pro %}
+        {% if demo %}
+          {% include "billing/_prices.html" %}
+          <div class="row"><a class="button primary" href="{% url 'billing:demo' %}?currency={{ demo.currency }}">Try checkout</a></div>
+        {% elif is_pro %}
           <p class="notice success">Pro is active in {{ account.currency }}. Your current access runs through {{ account.paid_until|date:"j M Y, H:i T" }}.</p>
           <div class="row"><a class="button primary" href="{% url 'pro' %}">Open Pro</a></div>
         {% elif configured %}
@@ -51,6 +50,7 @@
           </form>
         {% endif %}
       </section>
+      {% if demo %}{% include "billing/_free_plan.html" %}{% endif %}
     </div>
   </div>
 </section>
