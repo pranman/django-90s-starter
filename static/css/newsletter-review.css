@@ -1,0 +1,6 @@
+/* Leave long subjects, addresses and links visible in full, including after approval. */
+.breadcrumbs,
+#content-start,
+#content-start .readonly {
+  overflow-wrap: anywhere;
+}

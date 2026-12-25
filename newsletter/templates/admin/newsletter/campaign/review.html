@@ -1,4 +1,10 @@
 {% extends "admin/base_site.html" %}
+{% load static %}
+{% block extrastyle %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'admin/css/forms.css' %}">
+  <link rel="stylesheet" href="{% static 'css/newsletter-review.css' %}">
+{% endblock %}
 {% block content %}
 <div id="content-main">
   <p><a href="{% url 'admin:newsletter_campaign_change' campaign.pk %}">Return to draft</a></p>
