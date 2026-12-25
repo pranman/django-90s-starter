@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Plans · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window">
+  <div class="titlebar yellow">plans.exe</div>
+  <div class="body stack">
+    <h1>Choose your plan</h1>
+    {% if not configured %}
+      <p class="notice">Subscriptions are off. You can still use the free workspace.</p>
+    {% elif not live %}
+      <p class="notice">Stripe test mode. Use test cards only. No real payments are taken.</p>
+    {% endif %}
+    <div class="grid-two">
+      <section class="panel stack">
+        <h2>Free</h2>
+        <p>Save trips and music picks to your own workspace.</p>
+        <div class="row">
+          {% if user.is_authenticated %}
+            <a class="button" href="{% url 'workspace' %}">Open workspace</a>
+          {% else %}
+            <a class="button" href="{% url 'accounts:signup' %}">Create an account</a>
+          {% endif %}
+        </div>
+      </section>
+      <section class="panel stack">
+        <h2>Pro</h2>
+        <p>Everything in Free, plus a downloadable JSON export of your saved picks.</p>
+        {% if is_pro %}
+          <p class="notice success">Pro is active. Your current access runs through {{ account.paid_until|date:"j M Y, H:i T" }}.</p>
+          <div class="row"><a class="button primary" href="{% url 'pro' %}">Open Pro</a></div>
+        {% elif configured %}
+          {% if account.status %}
+            <p class="notice">Your subscription needs attention. Check your billing details or contact support.</p>
+          {% else %}
+            <p class="muted">Recurring subscription. Review the price and billing interval on Stripe before paying.</p>
+            {% if user.is_authenticated %}
+              <form action="{% url 'billing:checkout' %}" method="post">
+                {% csrf_token %}
+                <button class="button primary" type="submit">Continue to Stripe</button>
+              </form>
+            {% else %}
+              <div class="row"><a class="button primary" href="{% url 'accounts:login' %}?next={% url 'billing:plans' %}">Sign in to upgrade</a></div>
+            {% endif %}
+          {% endif %}
+        {% endif %}
+        {% if configured and account %}
+          <form action="{% url 'billing:portal' %}" method="post">
+            {% csrf_token %}
+            <button class="button" type="submit">Manage billing</button>
+          </form>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+</section>
+{% endblock %}

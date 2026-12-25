@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Subscription status · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar">checkout.exe</div>
+  <div class="body stack">
+    <h1>Waiting for confirmation</h1>
+    <p>Pro access starts once Stripe confirms your subscription. If you completed checkout, wait a moment and check again.</p>
+    <div class="row">
+      <a class="button primary" href="{% url 'billing:success' %}">Check again</a>
+      <a class="button" href="{% url 'billing:plans' %}">View plans</a>
+    </div>
+  </div>
+</section>
+{% endblock %}
