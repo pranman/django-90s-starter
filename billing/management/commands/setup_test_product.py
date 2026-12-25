@@ -52,6 +52,7 @@ def _check_price(price, code):
         and price.get("lookup_key") == LOOKUPS[code]
         and price.get("currency") == code.lower()
         and price.get("unit_amount") == MONTHLY_PRICES[code]
+        # stripe-python decodes this JSON string to an exact Decimal.
         and price.get("unit_amount_decimal", price["unit_amount"]) == MONTHLY_PRICES[code]
         and price.get("type") == "recurring"
         and price.get("billing_scheme") == "per_unit"
@@ -74,6 +75,10 @@ def _price_ids(rows):
     return ids
 
 
+def _active_prices(api):
+    return _price_ids(_rows(api.prices.list({"product": PRODUCT_ID, "active": True})))
+
+
 def _provision(api):
     # Validate the whole catalogue before the first write, including archived
     # lookup keys. Never transfer a key or change an existing product or price.
@@ -87,11 +92,9 @@ def _provision(api):
     ids = _price_ids(_rows(api.prices.list({**filters, "active": True})))
     if ids and not products:
         raise CommandError("Stripe test prices exist without the expected product.")
-    if products:
-        # Also catch a price whose lookup key was removed or reassigned.
-        attached = _rows(api.prices.list({"product": PRODUCT_ID, "active": True}))
-        if _price_ids(attached) != ids:
-            raise CommandError("Unexpected prices on the Stripe test product.")
+    # Also catch a price whose lookup key was removed or reassigned.
+    if products and _active_prices(api) != ids:
+        raise CommandError("Unexpected prices on the Stripe test product.")
     if any(ids.get(code) != value for code, value in settings.STRIPE_PRICES.items()):
         raise CommandError("Existing Stripe price settings conflict with this test catalogue.")
 
@@ -101,6 +104,7 @@ def _provision(api):
             options={"idempotency_key": PRODUCT_ID},
         )
         _check_product(product.to_dict())
+    created = False
     for code, amount in MONTHLY_PRICES.items():
         if code not in ids:
             price = api.prices.create(
@@ -114,6 +118,10 @@ def _provision(api):
             if price_id in ids.values():
                 raise CommandError("Duplicate Stripe test price ID.")
             ids[code] = price_id
+            created = True
+    # A retried v1 POST may replay an old response, even for an archived price.
+    if created and _active_prices(api) != ids:
+        raise CommandError("Stripe active prices changed during setup. Check the sandbox.")
     return ",".join(f"{code}:{ids[code]}" for code in MONTHLY_PRICES)
 
 

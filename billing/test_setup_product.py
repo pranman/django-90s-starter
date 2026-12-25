@@ -27,7 +27,11 @@ def price(code, amount):
         "currency": code, "unit_amount": amount, "unit_amount_decimal": str(amount),
         "lookup_key": LOOKUPS[code.upper()],
         "type": "recurring", "billing_scheme": "per_unit",
-        "recurring": {"interval": "month", "interval_count": 1, "usage_type": "licensed"},
+        "transform_quantity": None, "custom_unit_amount": None,
+        "recurring": {
+            "interval": "month", "interval_count": 1, "usage_type": "licensed",
+            "trial_period_days": None,
+        },
     }
 
 
@@ -86,7 +90,10 @@ class SetupProductTests(SimpleTestCase):
             self.http.assert_not_called()
 
     def test_create_then_repeat_with_existing_ids(self):
-        self.create(page(), page(), page(), *map(response, (PRODUCT, GBP, USD, EUR)))
+        self.create(
+            page(), page(), page(), *map(response, (PRODUCT, GBP, USD, EUR)),
+            page(EUR, USD, GBP),
+        )
         self.assertIn(MAPPING, self.out.getvalue())
         self.assertNotIn(FAKE_KEY, self.out.getvalue())
         product, *prices = self.writes()
@@ -114,15 +121,34 @@ class SetupProductTests(SimpleTestCase):
         self.assertNotIn("STRIPE_PRICES=", self.out.getvalue())
         retry_key = self.writes()[-1][2]["Idempotency-Key"]
         with self.settings(STRIPE_SECRET_KEY="rk_test_" + "y" * 24):
-            self.create(page(PRODUCT), page(), page(GBP), page(GBP), response(USD), response(EUR))
+            self.create(
+                page(PRODUCT), page(), page(GBP), page(GBP), response(USD), response(EUR),
+                page(USD, EUR, GBP),
+            )
         self.assertEqual(len(self.writes()), 2)
         self.assertEqual(self.writes()[0][2]["Idempotency-Key"], retry_key)
         self.assertIn(MAPPING, self.out.getvalue())
 
+    def test_replayed_creation_must_still_be_active_before_printing_config(self):
+        # An archived price with a changed lookup key can disappear from the
+        # initial queries while Stripe still replays its original create response.
+        existing = page(GBP, USD)
+        with self.assertRaises(CommandError):
+            self.create(page(PRODUCT), page(), existing, existing, response(EUR), existing)
+        self.assertNotIn("STRIPE_PRICES=", self.out.getvalue())
+        self.assertEqual(len(self.writes()), 1)
+
+    def test_sdk_decodes_decimal_strings_with_trailing_zeroes(self):
+        rows = page({**GBP, "unit_amount_decimal": "999.000000000000"}, USD, EUR)
+        self.create(page(PRODUCT), page(), rows, rows)
+        self.assertIn(MAPPING, self.out.getvalue())
+        self.assertFalse(self.writes())
+
     def test_conflicts_abort_before_creating_missing_prices(self):
         for changed in (
             {"livemode": True}, {"active": False}, {"currency": "usd"}, {"metadata": {}},
-            {"unit_amount_decimal": "1199.5"}, {"currency": None},
+            {"unit_amount_decimal": "1199.5"}, {"unit_amount_decimal": "1199.000000000001"},
+            {"currency": None},
             {"unit_amount": 1000}, {"product": "prod_other"}, {"type": "one_time"},
             {"lookup_key": LOOKUPS["USD"]}, {"transform_quantity": {"divide_by": 2}},
             {"recurring": {**EUR["recurring"], "interval": "year"}},
