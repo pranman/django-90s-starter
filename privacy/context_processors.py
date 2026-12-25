@@ -1,6 +1,6 @@
 from django.conf import settings
 
-from .navigation import POPUP_PAGES, return_path
+from .navigation import popup_page, return_path
 from .services import current_consent, google_enabled, meta_enabled, renewals_enabled, revision
 
 
@@ -11,7 +11,7 @@ def consent(request):
     return {
         "consent": choice,
         "show_cookie_popup": (
-            not choice.decided and request.method == "GET" and name in POPUP_PAGES
+            not choice.decided and request.method == "GET" and popup_page(name)
             and (name != "newsletter:signup" or settings.NEWSLETTER_ENABLED)
         ),
         "cookie_return_path": return_path(name, request.META.get("QUERY_STRING", "")),

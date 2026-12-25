@@ -17,7 +17,7 @@ For production data, replace the catalogue with your own models. Keep private qu
 
 ## Add an independent app
 
-Run `python manage.py startapp planner` in the activated environment. Add `"planner"` to `INSTALLED_APPS` and `path("planner/", include("planner.urls"))` to `config/urls.py`.
+Run `python manage.py startapp planner` in the activated environment. Add `"planner"` to `INSTALLED_APPS` in `config/settings.py` and `path("planner/", include("planner.urls"))` to `config/urls.py`, above the include for `pages.urls`.
 
 `planner/urls.py`
 
@@ -60,6 +60,10 @@ def planner(request):
 {% endblock %}
 ```
 
-Use `@login_required` for free members. Public pages need neither access decorator. Add the link with `{% url 'planner:index' %}` in the navigation block. Use `has_paid_access(user)` for presentation and guard every paid endpoint independently. [The workspace and export views](../pages/views.py) demonstrate the distinction.
+Add `"planner:index"` to `APP_PAGE_NAMES` in `config/settings.py`. This lets visitors return to the planner after changing region or cookie preferences and keeps its sign-in return path intact. Register only named, parameter-free pages that are safe to revisit with GET. Keep action endpoints and private verification links out of this list.
+
+Add the link with `{% url 'planner:index' %}` in the navigation block. Use `@login_required` for free members. Public pages need neither access decorator. Use `has_paid_access(user)` for presentation and guard every paid endpoint independently. [The workspace and export views](../pages/views.py) demonstrate the distinction.
+
+Run `python manage.py check` and open `/planner/`. Guests should reach sign-in and free members should see Plans. An active subscriber should see **Your journeys**. Check that a region change returns to the planner. Update the demo-specific tests in `checks/` and `pages/tests.py`, the [README](../README.md) badge and repository links, and the example copy when you replace the sample product.
 
 If the sample product is entirely replaced, keep or update the named URLs `home`, `workspace` and `pro` referenced by shared navigation, sign-in redirects, plans and tests. Remove unused demo assets and sample copy. The example is one product per deployment with one subscription tier. A shared multi-tenant billing system requires its own membership and entitlement model.

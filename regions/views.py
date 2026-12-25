@@ -2,20 +2,17 @@ from django.contrib import messages
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_http_methods
 
+from config.navigation import page_path
+
 from .context import preferences
 from .forms import RegionForm
-
-# Only navigate back to ordinary GET pages. Never propagate reset tokens,
-# confirmation keys or arbitrary destinations into the preference form.
-RETURN_VIEWS = {"home", "accounts:profile", "billing:plans", "workspace", "pro"}
 
 
 @require_http_methods(["GET", "POST"])
 def select_region(request):
     data = request.POST if request.method == "POST" else request.GET
-    destination = data.get("back")
-    if destination not in RETURN_VIEWS:
-        destination = "home"
+    targets = data.getlist("back")
+    destination = targets[0] if len(targets) == 1 and page_path(targets[0]) else "home"
     if request.method == "POST" and request.POST.get("reset") == "1":
         request.session.pop("region_country", None)
         request.session.pop("region_currency", None)

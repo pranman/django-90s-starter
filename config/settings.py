@@ -66,6 +66,9 @@ MIDDLEWARE = [
 ]
 
 ROOT_URLCONF = "config.urls"
+# Add parameter-free GET pages such as "planner:index" here for the cookie
+# dialog and safe returns from sign-in and the country/currency selector.
+APP_PAGE_NAMES = ("home", "workspace", "pro")
 WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
