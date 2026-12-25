@@ -52,13 +52,16 @@ Use a valid email for the administrator and verify it through the same email flo
 | Subscriptions | One recurring Pro plan, Stripe-hosted checkout and portal, signed webhooks, local entitlement checks and currency-specific prices |
 | Newsletter | Double opt-in, staff drafts, approval, queued deliveries, Resend transactional API, one-click unsubscribe and bounce suppression |
 | Privacy | Purpose-specific choices, withdrawal, account deletion requests, staff review and editable policy templates |
+| Conversions | Consent-checked Google Ads Data Manager and Meta Conversions API reporting for verified signups and paid subscriptions. Renewals are optional |
 | Sample product | A small curated directory of journeys and albums, personal saves and paid export. No external trip or music APIs |
 
 ## Before you launch
 
 Use a fresh environment with a separate database. Debug mode is only for local development. Stripe is unconfigured and optional tracking is off by default. A production installation needs PostgreSQL, Redis, HTTPS, working email, background jobs and provider configuration. Run provider sandbox tests and review the policy templates for your own service before taking payments or sending messages.
 
-See the [environment reference](.env.example), [verification workflow](.github/workflows/verify.yml) and [security guidance](SECURITY.md).
+Follow the [deployment checklist](docs/deployment.md) for settings, static assets and scheduled jobs. Review [privacy and deletion requests](privacy/README.md), [Google Ads and Meta setup](marketing/README.md) and [security guidance](SECURITY.md).
+
+The [verification workflow](.github/workflows/verify.yml) covers setup, migrations, PostgreSQL, Redis and browser journeys. Application tests use mocked providers and disposable data. Provider credentials and real transactions are unnecessary for CI.
 
 ## License
 
