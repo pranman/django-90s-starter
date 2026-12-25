@@ -5,7 +5,7 @@
   <div class="titlebar">region.exe</div>
   <div class="body stack">
     <h1>Country and currency</h1>
-    <p>Save your preferences for this browser session. Your currency applies to new subscriptions only.</p>
+    <p>Your currency applies to new subscriptions only. We store your choices in your Django session, linked by a session cookie, {% if expires_on_close %}until you close your browser{% else %}for {{ session_days|floatformat:"-2" }} days after the last session update{% endif %} or until you sign out or reset them.</p>
     <form method="post" action="{% url 'regions:select' %}" class="stack">
       {% csrf_token %}
       <input type="hidden" name="back" value="{{ back }}">
@@ -13,6 +13,7 @@
       <p class="muted">Your country is a preference. Stripe confirms your actual billing details at checkout.</p>
       <div class="row">
         <button class="button primary" type="submit">Save preferences</button>
+        <button class="button" type="submit" name="reset" value="1" formnovalidate>Reset</button>
         <a class="button" href="{% url back %}">Cancel</a>
       </div>
     </form>

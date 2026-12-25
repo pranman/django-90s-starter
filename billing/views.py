@@ -12,6 +12,8 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST, require_safe
 
+from regions.context import preferred_currency
+
 from . import services
 from .access import configured, has_paid_access
 from .models import BillingAccount
@@ -72,7 +74,10 @@ def _start_session(request, *, portal):
                 return redirect("billing:plans")
             url = services.portal_url(account)
         else:
-            url = services.checkout_url(user)
+            url = services.checkout_url(user, preferred_currency(request))
+    except services.PendingErasure:
+        messages.error(request, "Withdraw your pending deletion request before subscribing.")
+        return redirect("billing:plans")
     except services.AlreadySubscribed:
         messages.info(request, "You already have a subscription. Manage it in the billing portal.")
         return redirect("billing:plans")

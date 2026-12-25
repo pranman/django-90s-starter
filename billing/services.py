@@ -1,16 +1,19 @@
 """Stripe v1 snapshot integration. Network I/O stays outside database locks."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlsplit
 
 import stripe
+from django.apps import apps
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 
+from .invoices import record_payment
 from .models import BillingAccount, WebhookReceipt
 
 
@@ -20,6 +23,10 @@ class BillingUnavailable(Exception):
 
 class AlreadySubscribed(Exception):
     """A subscription needs managing rather than a new Checkout."""
+
+
+class PendingErasure(Exception):
+    """No new billing activity while an account is being removed."""
 
 
 def stripe_api():
@@ -40,7 +47,7 @@ def _snapshot(api, account):
         sub for sub in page["data"]
         if sub["status"] not in {"canceled", "incomplete_expired"}
     ]
-    state = {"status": "", "price_id": "", "subscription_id": "", "paid_until": None}
+    state = {"status": "", "price_id": "", "currency": "", "subscription_id": "", "paid_until": None}
     if page["has_more"] or len(active) > 1:
         return {**state, "status": "review"}
     if not active:
@@ -48,7 +55,7 @@ def _snapshot(api, account):
     sub = active[0]
     if sub["customer"] != account.customer_id or sub["livemode"] != account.live:
         raise BillingUnavailable
-    state.update(status=sub["status"], subscription_id=sub["id"])
+    state.update(status=sub["status"], subscription_id=sub["id"], currency=sub["currency"].upper())
     items = sub["items"]["data"]
     if len(items) != 1 or sub["items"].get("has_more"):
         return {**state, "status": "review"}
@@ -57,7 +64,7 @@ def _snapshot(api, account):
     invoice = sub.get("latest_invoice")
     if (
         sub["status"] == "active"
-        and state["price_id"] == settings.STRIPE_PRICE_ID
+        and state["price_id"] == settings.STRIPE_PRICES.get(state["currency"])
         and not sub.get("pause_collection")
         and isinstance(invoice, dict)
         and invoice.get("status") == "paid"
@@ -69,7 +76,7 @@ def _snapshot(api, account):
     return state
 
 
-def sync_account(account, *, api=None, event_id=None):
+def sync_account(account, *, api=None, event_id=None, invoice=None):
     """Commit access and optional receipt together, with optimistic concurrency."""
     current = BillingAccount.objects.filter(
         pk=account.pk, customer_id=account.customer_id, revision=account.revision,
@@ -89,7 +96,10 @@ def sync_account(account, *, api=None, event_id=None):
         if not current.update(**state, synced_at=timezone.now(), revision=F("revision") + 1):
             # Another refresh won. Never overwrite it with an older snapshot.
             raise BillingUnavailable
-    account.refresh_from_db()
+        if invoice is not None:
+            record_payment(account, invoice)
+    if not event_id:
+        account.refresh_from_db()
 
 
 def process_event(event):
@@ -98,7 +108,7 @@ def process_event(event):
         "customer.deleted", "customer.subscription.created", "customer.subscription.updated",
         "customer.subscription.paused", "customer.subscription.resumed",
         "customer.subscription.deleted", "invoice.paid", "invoice.payment_failed",
-        "checkout.session.completed",
+        "checkout.session.completed", "invoice.payment_succeeded",
     }:
         return
     event_id = event["id"]
@@ -115,7 +125,8 @@ def process_event(event):
             WebhookReceipt.objects.get_or_create(event_id=event_id)
             BillingAccount.objects.filter(pk=account.pk).delete()
     else:
-        sync_account(account, event_id=event_id)
+        invoice = obj if kind == "invoice.payment_succeeded" else None
+        sync_account(account, event_id=event_id, invoice=invoice)
 
 
 def _hosted_url(url, host):
@@ -124,8 +135,7 @@ def _hosted_url(url, host):
     return url
 
 
-def _customer(api, user):
-    account, _ = BillingAccount.objects.get_or_create(user=user, live=settings.STRIPE_LIVE_MODE)
+def _ensure_customer(api, account, user):
     if not account.customer_id:
         customer = api.customers.create(
             {"email": user.email}, options={"idempotency_key": f"customer:{account.pk}"},
@@ -138,12 +148,36 @@ def _customer(api, user):
         account.refresh_from_db()
         if account.customer_id != customer.id:
             raise BillingUnavailable
-    return account
 
 
-def checkout_url(user):
+def checkout_url(user, currency):
+    """Serialize attempts without holding a database transaction during Stripe I/O."""
+    with transaction.atomic():
+        user = get_user_model().objects.select_for_update().get(pk=user.pk)
+        if apps.is_installed("privacy"):
+            from privacy.services import has_pending_erasure
+
+            if has_pending_erasure(user):
+                raise PendingErasure
+        now = timezone.now()
+        account, _ = BillingAccount.objects.get_or_create(user=user, live=settings.STRIPE_LIVE_MODE)
+        if account.checkout_lock_until and account.checkout_lock_until > now:
+            raise BillingUnavailable
+        lease = now + timedelta(minutes=2)
+        account.checkout_lock_until = lease
+        account.save(update_fields=["checkout_lock_until"])
+    try:
+        return _checkout(account, user, currency)
+    finally:
+        BillingAccount.objects.filter(pk=account.pk, checkout_lock_until=lease).update(
+            checkout_lock_until=None,
+        )
+
+
+def _checkout(account, user, currency):
+    price_id = settings.STRIPE_PRICES[currency]
     api = stripe_api()
-    account = _customer(api, user)
+    _ensure_customer(api, account, user)
     # Check even if a webhook has not arrived yet. A past-due or incomplete
     # subscription must be repaired or cancelled before another can start.
     sync_account(account, api=api)
@@ -157,10 +191,17 @@ def checkout_url(user):
         if session["customer"] != account.customer_id or session["livemode"] != account.live:
             raise BillingUnavailable
         if session["status"] == "open":
-            if session["line_items"]["data"][0]["price"]["id"] != settings.STRIPE_PRICE_ID:
+            if (
+                session["line_items"]["data"][0]["price"]["id"] == price_id
+                and session["currency"] == currency.lower()
+            ):
+                return _hosted_url(session["url"], "checkout.stripe.com")
+            # The price or currency changed. Expire the old URL before issuing
+            # another. If the user completed payment meanwhile, Stripe refuses.
+            expired = api.checkout.sessions.expire(account.checkout_id)
+            if expired.status != "expired":
                 raise BillingUnavailable
-            return _hosted_url(session["url"], "checkout.stripe.com")
-        if session["status"] != "expired" and (
+        elif session["status"] != "expired" and (
             session["status"] != "complete"
             or (session.get("subscription") or {}).get("status") not in {"canceled", "incomplete_expired"}
         ):
@@ -177,13 +218,19 @@ def checkout_url(user):
         {
             "mode": "subscription",
             "customer": account.customer_id,
-            "line_items": [{"price": settings.STRIPE_PRICE_ID, "quantity": 1}],
+            "line_items": [{"price": price_id, "quantity": 1}],
+            "currency": currency.lower(),
+            "adaptive_pricing": {"enabled": False},
+            "billing_address_collection": "required",
             "success_url": settings.SITE_URL + reverse("billing:success"),
             "cancel_url": settings.SITE_URL + reverse("billing:plans"),
         },
         options={"idempotency_key": f"checkout:{account.checkout_key}"},
     )
-    if session.customer != account.customer_id or session.livemode != account.live:
+    if (
+        session.customer != account.customer_id or session.livemode != account.live
+        or session.currency != currency.lower()
+    ):
         raise BillingUnavailable
     if not BillingAccount.objects.filter(pk=account.pk, checkout_key=account.checkout_key).update(
         checkout_id=session.id,

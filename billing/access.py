@@ -18,7 +18,7 @@ def configured():
     return (
         settings.STRIPE_SECRET_KEY.startswith((f"sk_{mode}_", f"rk_{mode}_"))
         and settings.STRIPE_WEBHOOK_SECRET.startswith("whsec_")
-        and settings.STRIPE_PRICE_ID.startswith("price_")
+        and bool(settings.STRIPE_PRICES)
     )
 
 
@@ -32,7 +32,7 @@ def has_paid_access(user):
         live=settings.STRIPE_LIVE_MODE,
         customer_id__isnull=False,
         status="active",
-        price_id=settings.STRIPE_PRICE_ID,
+        price_id__in=settings.STRIPE_PRICES.values(),
         paid_until__gt=timezone.now(),
     ).exists()
 

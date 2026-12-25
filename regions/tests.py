@@ -9,11 +9,15 @@ class RegionTests(TestCase):
         original = self.client.get(url)
         self.assertContains(original, 'value="GB" selected')
         self.assertContains(original, 'value="GBP" selected')
+        self.assertContains(original, "14 days")
         response = self.client.post(url, {"country": "IE", "currency": "EUR", "back": "billing:plans"})
         self.assertRedirects(response, reverse("billing:plans"), fetch_redirect_response=False)
         self.assertContains(self.client.get(url), 'value="IE" selected')
         self.assertContains(self.client.get(url), 'value="EUR" selected')
         self.assertContains(Client().get(url), 'value="GBP" selected')
+        self.client.post(url, {"reset": "1"})
+        self.assertNotIn("region_country", self.client.session)
+        self.assertNotIn("region_currency", self.client.session)
 
     def test_only_recognised_values_and_safe_return_views(self):
         url = reverse("regions:select")

@@ -26,13 +26,14 @@
         <h2>Pro</h2>
         <p>Everything in Free, plus a downloadable JSON export of your saved picks.</p>
         {% if is_pro %}
-          <p class="notice success">Pro is active. Your current access runs through {{ account.paid_until|date:"j M Y, H:i T" }}.</p>
+          <p class="notice success">Pro is active in {{ account.currency }}. Your current access runs through {{ account.paid_until|date:"j M Y, H:i T" }}.</p>
           <div class="row"><a class="button primary" href="{% url 'pro' %}">Open Pro</a></div>
         {% elif configured %}
           {% if account.status %}
             <p class="notice">Your subscription needs attention. Check your billing details or contact support.</p>
           {% else %}
-            <p class="muted">Recurring subscription. Review the price and billing interval on Stripe before paying.</p>
+            <p>Recurring subscription in {{ region_currency }}. Review the price and billing interval on Stripe before paying.</p>
+            <p><a href="{% url 'regions:select' %}?back=billing:plans">Change currency</a></p>
             {% if user.is_authenticated %}
               <form action="{% url 'billing:checkout' %}" method="post">
                 {% csrf_token %}
