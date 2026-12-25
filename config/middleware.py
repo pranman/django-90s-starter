@@ -15,7 +15,7 @@ class BrowserSecurityMiddleware(MiddlewareMixin):
         if (
             response.get("Content-Type", "").startswith("text/html")
             or response.has_header("Location")
-            or request.path_info.startswith(("/accounts/", "/billing/", "/app/", "/admin/"))
+            or request.path_info.startswith(("/accounts/", "/billing/", "/app/", "/admin/", "/newsletter/"))
         ):
             # Form tokens, account details and signed redirect URLs are private.
             patch_cache_control(response, private=True, no_store=True)

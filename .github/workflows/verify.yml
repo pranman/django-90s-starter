@@ -77,7 +77,7 @@ jobs:
           DJANGO_ALLOWED_HOSTS: app.example.org
           DJANGO_SITE_URL: https://app.example.org
           DJANGO_DEFAULT_FROM_EMAIL: notices@example.org
-          DJANGO_EMAIL_HOST: smtp.example.org
+          RESEND_API_KEY: re_ci_placeholder
           DJANGO_SECURE_HSTS_SECONDS: '31536000'
           DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: 'true'
           DJANGO_SECURE_HSTS_PRELOAD: 'true'

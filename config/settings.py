@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "allauth.account",
     "billing",
     "regions",
+    "newsletter",
 ]
 
 MIDDLEWARE = [
@@ -104,19 +105,22 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+RESEND_API_KEY = ""
+RESEND_WEBHOOK_SECRET = os.environ.get("RESEND_WEBHOOK_SECRET", "").strip()
+NEWSLETTER_ENABLED = environment.flag("NEWSLETTER_ENABLED") if "NEWSLETTER_ENABLED" in os.environ else DEBUG
+NEWSLETTER_SIGNING_KEY = os.environ.get("NEWSLETTER_SIGNING_KEY") or SECRET_KEY
+NEWSLETTER_SENDER_ADDRESS = os.environ.get("NEWSLETTER_SENDER_ADDRESS", "").strip()
 if DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
     DEFAULT_FROM_EMAIL = "no-reply@example.invalid"
 else:
-    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_BACKEND = "newsletter.mail.ResendBackend"
     DEFAULT_FROM_EMAIL = environment.required("DJANGO_DEFAULT_FROM_EMAIL")
-    EMAIL_HOST = environment.required("DJANGO_EMAIL_HOST")
-    EMAIL_HOST_USER = os.environ.get("DJANGO_EMAIL_HOST_USER", "")
-    EMAIL_HOST_PASSWORD = os.environ.get("DJANGO_EMAIL_HOST_PASSWORD", "")
-    EMAIL_USE_SSL = environment.flag("DJANGO_EMAIL_USE_SSL")
-    EMAIL_USE_TLS = not EMAIL_USE_SSL
-    EMAIL_PORT = environment.integer("DJANGO_EMAIL_PORT", 465 if EMAIL_USE_SSL else 587, 1, 65535)
-    EMAIL_TIMEOUT = 10
+    RESEND_API_KEY = environment.required("RESEND_API_KEY")
+    if NEWSLETTER_ENABLED:
+        environment.required("RESEND_WEBHOOK_SECRET")
+        environment.required("NEWSLETTER_SENDER_ADDRESS")
+        environment.required("NEWSLETTER_SIGNING_KEY")
 
 DEFAULT_COUNTRY, DEFAULT_CURRENCY = environment.default_market()
 STRIPE_PRICES = environment.stripe_prices(DEFAULT_CURRENCY)
