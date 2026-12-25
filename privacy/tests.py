@@ -118,6 +118,43 @@ class ConsentTests(TestCase):
         self.assertFalse(ConsentReceipt.objects.exists())
 
     @override_settings(NEWSLETTER_ENABLED=True)
+    def test_newsletter_signup_popup_only_when_available(self):
+        path = reverse("newsletter:signup")
+        page = self.client.get(path + "?gclid=private-click")
+        self.assertContains(page, "data-cookie-auto")
+        self.assertEqual(page.context["cookie_return_path"], path)
+        with self.settings(NEWSLETTER_ENABLED=False):
+            self.assertNotContains(self.client.get(path), "data-cookie-auto", status_code=503)
+        self.assertRedirects(self.choose("reject", next=path), path)
+        self.assertNotContains(self.client.get(path), "data-cookie-auto")
+
+    def test_cookie_return_rebuilds_only_approved_navigation_context(self):
+        for route, query, expected in (
+            ("accounts:login", "next=%2Fbilling%2F&gclid=secret", "?next=/billing/"),
+            ("accounts:signup", "next=/app/&token=secret", "?next=/app/"),
+            ("regions:select", "back=billing%3Aplans&code=secret", "?back=billing:plans"),
+            ("regions:select", "back=admin:index", ""),
+            ("regions:select", "back=billing:plans&back=home", ""),
+            ("accounts:login", "next=//outside.example/", ""),
+            ("accounts:login", "next=/billing/%3Fgclid%3Dsecret", ""),
+            ("accounts:login", "next=/newsletter/unsubscribe/private-token/", ""),
+            ("accounts:login", "next=/billing/&next=/app/", ""),
+            ("billing:plans", "next=/app/", ""),
+        ):
+            with self.subTest(route=route, query=query):
+                path = reverse(route)
+                supplied = f"{path}?{query}"
+                page = self.client.get(supplied)
+                target = path + expected
+                self.assertEqual(page.context["cookie_return_path"], target)
+                dialog = page.content.decode().split('<dialog id="cookie-dialog"', 1)[1].split("</dialog>", 1)[0]
+                self.assertIn(f'name="next" value="{target}"', dialog)
+                self.assertNotIn("secret", dialog)
+                self.assertNotIn("private-token", dialog)
+                self.assertEqual(self.choose("reject", next=target).url, target)
+                self.assertEqual(self.choose("reject", next=supplied).url, target)
+
+    @override_settings(NEWSLETTER_ENABLED=True)
     def test_popup_never_obstructs_notices_or_forwards_tokens(self):
         for name in ("policy", "terms", "cookies", "preferences"):
             response = self.client.get(reverse(f"privacy:{name}"))

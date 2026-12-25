@@ -12,8 +12,9 @@ def consent(request):
         "consent": choice,
         "show_cookie_popup": (
             not choice.decided and request.method == "GET" and name in POPUP_PAGES
+            and (name != "newsletter:signup" or settings.NEWSLETTER_ENABLED)
         ),
-        "cookie_return_path": return_path(name),
+        "cookie_return_path": return_path(name, request.META.get("QUERY_STRING", "")),
         "analytics_available": settings.ANALYTICS_ENABLED,
         "advertising_available": google_enabled() or meta_enabled(),
         "google_available": google_enabled(),
