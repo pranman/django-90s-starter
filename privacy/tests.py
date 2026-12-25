@@ -1,0 +1,242 @@
+from datetime import timedelta
+from unittest.mock import patch
+
+from allauth.account.models import EmailAddress
+from django.contrib.auth import get_user_model
+from django.contrib.sessions.models import Session
+from django.core import mail
+from django.core.cache import cache
+from django.test import Client, RequestFactory, TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from billing.models import BillingAccount
+from newsletter.consent import prepare_subscription
+from newsletter.models import Subscriber
+from pages.models import SavedPick
+
+from .erasure import ReviewBlocked, open_request, resolve, withdraw_request
+from .models import AccountSession, ConsentReceipt, ErasureRequest
+from .services import COOKIE, can_track, current_consent, link_consent, revision
+
+User = get_user_model()
+State = ErasureRequest.State
+
+
+@override_settings(
+    ANALYTICS_ENABLED=True, ADVERTISING_ENABLED=True,
+    GOOGLE_ADS_ENABLED=True, META_CAPI_ENABLED=False,
+)
+class ConsentTests(TestCase):
+    def choose(self, action="save", **fields):
+        return self.client.post(
+            reverse("privacy:consent"), {"action": action, "revision": revision(), **fields}
+        )
+
+    def test_default_off_and_equal_choices_with_no_third_party_requests(self):
+        page = self.client.get(reverse("home"))
+        self.assertContains(page, "Reject optional")
+        self.assertContains(page, "Accept optional")
+        self.assertContains(page, "Manage choices")
+        self.assertNotContains(page, "googletagmanager.com")
+        self.assertNotContains(page, "connect.facebook.net")
+        self.assertNotIn(COOKIE, page.cookies)
+        self.assertFalse(page.context["consent"].advertising)
+        preferences = self.client.get(reverse("privacy:preferences"))
+        self.assertNotContains(preferences, 'name="advertising" checked')
+        self.assertFalse(ConsentReceipt.objects.exists())
+
+    def test_consent_requires_post_and_csrf_and_avoids_external_redirect(self):
+        path = reverse("privacy:consent")
+        self.assertEqual(self.client.get(path).status_code, 405)
+        self.assertEqual(Client(enforce_csrf_checks=True).post(path, {"action": "accept"}).status_code, 403)
+        response = self.choose("reject", next="//outside.example/")
+        self.assertRedirects(response, reverse("privacy:preferences"))
+        self.assertTrue(response.cookies[COOKIE]["httponly"])
+        self.assertEqual(response.cookies[COOKIE]["samesite"], "Lax")
+        self.assertFalse(ConsentReceipt.objects.exists())
+        self.assertNotContains(self.client.get(reverse("home")), "Accept optional")
+
+    @override_settings(ANALYTICS_ENABLED=False, ADVERTISING_ENABLED=False)
+    def test_disabled_features_do_not_offer_or_accept_tracking(self):
+        self.choose("accept")
+        self.assertFalse(ConsentReceipt.objects.exists())
+        self.assertNotContains(self.client.get(reverse("home")), "Accept optional")
+        for name in ("policy", "terms", "cookies", "preferences"):
+            response = self.client.get(reverse(f"privacy:{name}"))
+            self.assertEqual(response.status_code, 200)
+            self.assertContains(response, "Cookie settings")
+
+    def test_tampered_cookie_and_changed_notice_fail_closed(self):
+        self.choose("accept")
+        old_revision = revision()
+        with self.settings(META_CAPI_ENABLED=True):
+            page = self.client.get(reverse("home"))
+            self.assertFalse(page.context["consent"].advertising)
+            self.assertContains(page, "Accept optional")
+            self.client.post(reverse("privacy:consent"), {"revision": old_revision, "action": "accept"})
+            self.assertEqual(ConsentReceipt.objects.count(), 1)
+        self.client.cookies[COOKIE] = self.client.cookies[COOKIE].value + "extra"
+        self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
+
+    def test_consent_purpose_and_anonymous_withdrawal(self):
+        self.choose(analytics="on")
+        self.assertTrue(self.client.get(reverse("home")).context["consent"].analytics)
+        self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
+        value = self.client.cookies[COOKIE].value
+        self.choose("reject")
+        self.client.cookies[COOKIE] = value
+        self.assertFalse(self.client.get(reverse("home")).context["consent"].analytics)
+
+    def test_account_link_is_single_owner_and_can_be_withdrawn_from_another_device(self):
+        self.choose(advertising="on")
+        receipt = ConsentReceipt.objects.get()
+        first = User.objects.create_user("first", "first@example.org")
+        other = User.objects.create_user("other", "other@example.org")
+        request = RequestFactory().get("/")
+        request.COOKIES = {COOKIE: self.client.cookies[COOKIE].value}
+        request.user = first
+        linked = link_consent(request, first)
+        self.assertEqual(linked.id, receipt.pk)
+        with self.assertNumQueries(0):
+            self.assertTrue(current_consent(request).advertising)
+        self.assertFalse(link_consent(request, other).advertising)
+        self.assertTrue(can_track(first.pk, receipt.pk))
+        self.assertFalse(can_track(other.pk, receipt.pk))
+        self.assertFalse(can_track(first.pk, "not-a-receipt"))
+        with self.settings(GOOGLE_ADS_ENABLED=False):
+            self.assertFalse(can_track(first.pk, receipt.pk))
+        device = Client()
+        device.force_login(first)
+        device.post(reverse("privacy:consent"), {"action": "reject"})
+        self.assertFalse(can_track(first.pk, receipt.pk))
+
+    def test_expired_receipt_is_ignored(self):
+        self.choose("accept")
+        ConsentReceipt.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
+        self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
+
+
+@override_settings(
+    PRIVACY_CONTACT_EMAIL="operator@example.org",
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+                        "LOCATION": "privacy-tests"}},
+)
+class ErasureTests(TestCase):
+    password = "dummy private test 579355"
+
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user("member", "member@example.org", self.password)
+        EmailAddress.objects.create(user=self.user, email=self.user.email, primary=True, verified=True)
+        self.reviewer = User.objects.create_superuser("operator", "reviewer@example.org", self.password)
+        self.path = reverse("privacy:erase")
+
+    def test_request_requires_signed_in_reauthentication_and_post(self):
+        data = {"confirm": "on", "action": "request"}
+        self.assertEqual(self.client.post(self.path, data).status_code, 302)
+        self.client.force_login(self.user)
+        self.assertContains(self.client.get(self.path), "Request deletion")
+        self.assertFalse(ErasureRequest.objects.exists())
+        strict = Client(enforce_csrf_checks=True)
+        strict.force_login(self.user)
+        self.assertEqual(strict.post(self.path, data).status_code, 403)
+        challenge = self.client.post(self.path, data)
+        self.assertTrue(challenge.url.startswith(reverse("account_reauthenticate")))
+        self.assertFalse(ErasureRequest.objects.exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(challenge.url, {"password": self.password})
+        self.assertRedirects(response, self.path)
+        case = ErasureRequest.objects.get()
+        self.assertEqual(case.user_id, self.user.pk)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertNotIn(self.user.email, mail.outbox[-1].body)
+        self.assertEqual(open_request(self.user).pk, case.pk)
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertRedirects(self.client.post(self.path, {"action": "withdraw"}), self.path)
+        case.refresh_from_db()
+        self.assertEqual(case.state, State.WITHDRAWN)
+        self.assertIsNone(case.user_id)
+        self.assertFalse(resolve(case.pk, self.reviewer, State.ERASED))
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_billing_hold_and_permission_checks_fail_closed(self):
+        case = open_request(self.user)
+        billing = BillingAccount.objects.create(user=self.user, live=False, status="active")
+        self.client.force_login(self.user)
+        path = reverse("privacy:review", args=[case.pk])
+        self.assertNotEqual(self.client.get(path).status_code, 200)
+        self.client.force_login(self.reviewer)
+        self.assertContains(self.client.get(path), "Review deletion")
+        with self.assertRaises(ReviewBlocked):
+            resolve(case.pk, self.reviewer, State.ERASED)
+        case.refresh_from_db()
+        self.assertEqual(case.state, State.PENDING)
+        self.assertTrue(BillingAccount.objects.filter(pk=billing.pk).exists())
+
+    def test_review_requires_explicit_checks_and_handles_retention(self):
+        case = open_request(self.user)
+        self.client.force_login(self.reviewer)
+        path = reverse("privacy:review", args=[case.pk])
+        challenge = self.client.post(path, {"outcome": State.DECLINED})
+        self.assertTrue(challenge.url.startswith(reverse("account_reauthenticate")))
+        self.client.post(challenge.url, {"password": self.password})
+        case.refresh_from_db()
+        self.assertEqual(case.state, State.PENDING)
+        response = self.client.post(path, {
+            "outcome": State.DECLINED, "verified": "on", "processors": "on", "communicated": "on",
+        })
+        self.assertRedirects(response, reverse("admin:privacy_erasurerequest_changelist"))
+        case.refresh_from_db()
+        self.assertEqual(case.state, State.DECLINED)
+        self.assertIsNone(case.user_id)
+        self.assertTrue(User.objects.filter(pk=self.user.pk).exists())
+
+    def test_approved_erasure_is_atomic_and_only_targets_this_user(self):
+        first, other = Client(), Client()
+        first.force_login(self.user)
+        other.force_login(self.reviewer)
+        self.assertEqual(AccountSession.objects.filter(user=self.user).count(), 1)
+        SavedPick.objects.create(user=self.user, key="trip")
+        SavedPick.objects.create(user=self.reviewer, key="other")
+        BillingAccount.objects.create(user=self.user, live=False)
+        subscription = prepare_subscription(self.user.email)
+        receipt = ConsentReceipt.objects.create(
+            user=self.user, revision=revision(), advertising=True,
+            expires_at=timezone.now() + timedelta(days=1),
+        )
+        case = open_request(self.user)
+        receipt.refresh_from_db()
+        self.assertIsNotNone(receipt.revoked_at)
+        with patch("newsletter.privacy.erase_for_user", side_effect=RuntimeError):
+            with self.assertRaises(RuntimeError):
+                resolve(case.pk, self.reviewer, State.ERASED)
+        self.assertTrue(BillingAccount.objects.exists())
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertTrue(resolve(case.pk, self.reviewer, State.PARTIAL))
+        self.assertFalse(resolve(case.pk, self.reviewer, State.PARTIAL))
+        self.assertFalse(User.objects.filter(pk=self.user.pk).exists())
+        self.assertFalse(EmailAddress.objects.exists())
+        self.assertFalse(BillingAccount.objects.exists())
+        self.assertFalse(ConsentReceipt.objects.exists())
+        self.assertFalse(Session.objects.filter(pk=first.cookies["sessionid"].value).exists())
+        self.assertTrue(Session.objects.filter(pk=other.cookies["sessionid"].value).exists())
+        self.assertEqual(SavedPick.objects.get().user_id, self.reviewer.pk)
+        subscription.refresh_from_db()
+        self.assertEqual(subscription.status, Subscriber.Status.ERASED)
+        self.assertEqual(subscription.email, "")
+        case.refresh_from_db()
+        self.assertIsNone(case.user_id)
+        self.assertEqual(case.state, State.PARTIAL)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_notification_failures_are_visible_without_logging_addresses(self):
+        with patch("privacy.erasure.send_mail", side_effect=OSError("sensitive provider detail")):
+            with self.assertLogs("privacy.erasure", level="ERROR") as captured:
+                with self.captureOnCommitCallbacks(execute=True):
+                    case = open_request(self.user)
+        case.refresh_from_db()
+        self.assertTrue(case.notification_failed)
+        self.assertNotIn("sensitive provider detail", str(captured.output))
+        self.assertNotIn(self.user.email, str(captured.output))
+        self.assertTrue(withdraw_request(self.user))

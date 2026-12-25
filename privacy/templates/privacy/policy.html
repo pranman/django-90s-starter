@@ -15,7 +15,7 @@
     {% if analytics_available or advertising_available %}
       <p>{% include "privacy/purposes.html" %}</p>
       {% if advertising_available %}
-        <p>Conversion reports can include a hashed email for matching, an ad click identifier, an event identifier, time, plan, amount and currency. A hash can still be linked to you. These reports help us measure sign-ups and subscriptions.</p>
+        <p>Conversion reports can include a hashed verified email for matching, an event identifier, time, amount and currency. A hash can still be linked to you. {% if google_available %}We may share a click identifier with Google Ads. {% endif %}{% if meta_available %}We send the browser’s user agent to Meta. {% endif %}These reports help us measure sign-ups and subscriptions.</p>
       {% endif %}
     {% else %}
       <p>Optional tracking is disabled.</p>

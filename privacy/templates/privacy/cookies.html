@@ -16,7 +16,10 @@
     {% if analytics_available or advertising_available %}
       <p>{% include "privacy/purposes.html" %}</p>
       {% if advertising_available %}
-        <p>Approved advertising reports may use an ad click identifier, event reference, timestamp, subscription amount, currency and hashed email. We check permission before sending each report.</p>
+        <p>Approved reports include a hashed verified email, event reference, event type and time. Reports about paid subscriptions also include amount and currency. We check permission before sending each report.</p>
+        {% if google_available %}<p>Google Ads may receive a click identifier from the landing URL (<code>gclid</code>, <code>gbraid</code> or <code>wbraid</code>). We only collect these identifiers after opt-in and limit their use to 30 days.</p>{% endif %}
+        {% if meta_available %}<p>Meta receives your browser’s user agent through its Conversions API. This integration does not set Meta cookies or load a browser pixel.</p>{% endif %}
+        <p>Advertising attribution follows your active permission for up to 180 days. Outgoing conversion data is limited to seven days. Withdrawal stops further reporting. See the privacy notice for provider retention.</p>
       {% endif %}
     {% else %}
       <p>No optional analytics or advertising measurement is enabled.</p>
