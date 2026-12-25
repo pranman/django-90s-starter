@@ -48,6 +48,20 @@ class EnvironmentTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             environment.allowed_hosts(False)
 
+    def test_pausing_campaigns_preserves_links_and_suppression_keys(self):
+        django_key = "local-application-" * 5
+        self.assertEqual(environment.newsletter_key(True, django_key), django_key)
+        os.environ["NEWSLETTER_ENABLED"] = "false"
+        for key in ("", "weak", "x" * 80, django_key):
+            os.environ["NEWSLETTER_SIGNING_KEY"] = key
+            with self.assertRaises(ImproperlyConfigured):
+                environment.newsletter_key(False, django_key)
+        os.environ["NEWSLETTER_SIGNING_KEY"] = "separate-test-key-" * 5
+        self.assertEqual(
+            environment.newsletter_key(False, django_key),
+            environment.newsletter_key(False, "rotated-application-" * 5),
+        )
+
     def test_origin_is_not_derived_from_untrusted_request_data(self):
         os.environ["DJANGO_DEV_PORT"] = "8801"
         self.assertEqual(environment.site_url(True, []), "http://127.0.0.1:8801")

@@ -31,14 +31,16 @@ Resend key in `RESEND_API_KEY`. Production account email uses the
 [Resend transactional API](https://resend.com/docs/api-reference/emails/send-email).
 Use a dedicated Resend environment. Keep click tracking off for account links.
 
-To offer newsletters, set all of the following.
+Production requires an independent `NEWSLETTER_SIGNING_KEY` of at least 50
+characters, even during a pause. Generate one with
+`python -c "import secrets; print(secrets.token_urlsafe(64))"` and store it
+in a secret manager. Rotation requires a migration for suppression fingerprints
+and existing signed links.
+
+To offer newsletters, also set the following.
 
 * `NEWSLETTER_ENABLED=true` turns on signup and the campaign queue.
 * `NEWSLETTER_SENDER_ADDRESS` supplies the organisation’s postal address in every issue.
-* `NEWSLETTER_SIGNING_KEY` is an independent, high-entropy secret. Generate one
-  with `python -c "import secrets; print(secrets.token_urlsafe(64))"` and store
-  it in a secret manager. Preserve it even when signups pause. Rotation requires
-  a migration for suppression fingerprints and existing signed links.
 * `RESEND_WEBHOOK_SECRET` is the endpoint signing secret. Register
   `https://your-domain.example/newsletter/resend/` for
   `email.bounced`, `email.complained` and `email.suppressed`. Match the host to

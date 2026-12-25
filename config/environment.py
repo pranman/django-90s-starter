@@ -46,6 +46,16 @@ def secret_key(debug):
     return key
 
 
+def newsletter_key(debug, django_key):
+    """The same key must recognise old links and suppressions while sending is paused."""
+    if debug:
+        return os.environ.get("NEWSLETTER_SIGNING_KEY", "").strip() or django_key
+    key = required("NEWSLETTER_SIGNING_KEY")
+    if len(key) < 50 or len(set(key)) < 5 or key == django_key or key.startswith("django-insecure-"):
+        raise ImproperlyConfigured("Use a strong, independent NEWSLETTER_SIGNING_KEY.")
+    return key
+
+
 def allowed_hosts(debug):
     hosts = comma_list("DJANGO_ALLOWED_HOSTS")
     if not debug and not hosts:

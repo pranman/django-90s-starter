@@ -108,4 +108,6 @@ jobs:
           DJANGO_SECURE_HSTS_SECONDS: '31536000'
           DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: 'true'
           DJANGO_SECURE_HSTS_PRELOAD: 'true'
-        run: .venv/bin/python manage.py check --deploy --fail-level WARNING
+        run: |
+          export NEWSLETTER_SIGNING_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(64))')"
+          .venv/bin/python manage.py check --deploy --fail-level WARNING

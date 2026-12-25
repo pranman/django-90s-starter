@@ -113,7 +113,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 RESEND_API_KEY = ""
 RESEND_WEBHOOK_SECRET = os.environ.get("RESEND_WEBHOOK_SECRET", "").strip()
 NEWSLETTER_ENABLED = environment.flag("NEWSLETTER_ENABLED") if "NEWSLETTER_ENABLED" in os.environ else DEBUG
-NEWSLETTER_SIGNING_KEY = os.environ.get("NEWSLETTER_SIGNING_KEY") or SECRET_KEY
+NEWSLETTER_SIGNING_KEY = environment.newsletter_key(DEBUG, SECRET_KEY)
 NEWSLETTER_SENDER_ADDRESS = os.environ.get("NEWSLETTER_SENDER_ADDRESS", "").strip()
 if DEBUG:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
@@ -129,7 +129,6 @@ else:
     if NEWSLETTER_ENABLED:
         environment.required("RESEND_WEBHOOK_SECRET")
         environment.required("NEWSLETTER_SENDER_ADDRESS")
-        environment.required("NEWSLETTER_SIGNING_KEY")
 
 DEFAULT_COUNTRY, DEFAULT_CURRENCY = environment.default_market()
 STRIPE_PRICES = environment.stripe_prices(DEFAULT_CURRENCY)
