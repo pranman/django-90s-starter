@@ -9,12 +9,14 @@ from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .access import configured, has_paid_access
 from .models import BillingAccount, WebhookReceipt
+from .privacy import prepare_erasure
 from .services import BillingUnavailable, sync_account
 
 
@@ -345,8 +347,6 @@ class BillingTests(TestCase):
         self.assertFalse(InvoicePaid.objects.exists())
 
     def test_erasure_requires_completed_review_and_no_pending_billing(self):
-        from .privacy import prepare_erasure
-
         sync_account(self.account)
         self.assertFalse(prepare_erasure(self.user))
         self.remote()
@@ -356,3 +356,75 @@ class BillingTests(TestCase):
         BillingAccount.objects.update(checkout_lock_until=None)
         self.assertTrue(prepare_erasure(self.user))
         self.assertFalse(BillingAccount.objects.exists())
+
+    def outstanding_checkout(self):
+        self.remote()
+        BillingAccount.objects.update(
+            checkout_id="cs_wait", checkout_lock_until=timezone.now() - timedelta(hours=2),
+        )
+        session = {
+            "id": "cs_wait", "customer": "cus_a", "livemode": False,
+            "mode": "subscription", "status": "expired", "subscription": None,
+        }
+        self.api.checkout.sessions.retrieve.return_value.to_dict.return_value = session
+        return session
+
+    @staticmethod
+    def sync_customer():
+        call_command("sync_billing", customer="cus_a", stdout=StringIO(), stderr=StringIO())
+
+    def test_erasure_holds_after_lease_until_targeted_sync_confirms_expiration(self):
+        self.outstanding_checkout()
+        self.assertFalse(prepare_erasure(self.user))
+        self.assertFalse(self.api.mock_calls)
+        call_command("sync_billing", stdout=StringIO())
+        self.api.checkout.sessions.retrieve.assert_not_called()
+        self.assertFalse(prepare_erasure(self.user))
+        previous = self.account.checkout_key
+        self.sync_customer()
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.checkout_id, "")
+        self.assertNotEqual(self.account.checkout_key, previous)
+        self.api.checkout.sessions.expire.assert_not_called()
+        self.assertTrue(prepare_erasure(self.user))
+
+    def test_terminal_subscription_releases_completed_checkout(self):
+        session = self.outstanding_checkout()
+        session.update(status="complete", subscription={**self.sub, "status": "canceled"})
+        self.sync_customer()
+        self.assertTrue(prepare_erasure(self.user))
+
+    def test_open_mismatched_and_unconfirmed_sessions_remain_blocked(self):
+        session = self.outstanding_checkout()
+        retrieve = self.api.checkout.sessions.retrieve
+        for change in (
+            {"status": "open"}, {"status": "complete"}, {"id": "cs_unknown"},
+            {"customer": "cus_other"}, {"livemode": True}, {"mode": "payment"},
+            {"status": "complete", "subscription": self.sub},
+            {"status": "complete", "subscription": "sub_unexpanded"},
+        ):
+            with self.subTest(change=change):
+                retrieve.return_value.to_dict.return_value = {**session, **change}
+                with self.assertRaises(CommandError):
+                    self.sync_customer()
+                self.assertFalse(prepare_erasure(self.user))
+        retrieve.side_effect = stripe.APIConnectionError("unavailable")
+        with self.assertRaises(CommandError):
+            self.sync_customer()
+        self.assertFalse(prepare_erasure(self.user))
+        self.api.checkout.sessions.expire.assert_not_called()
+
+    def test_reconciliation_cannot_release_a_concurrent_checkout(self):
+        self.outstanding_checkout()
+        retrieve = self.api.checkout.sessions.retrieve
+
+        def swap_session(*args):
+            BillingAccount.objects.update(checkout_id="cs_new")
+            return retrieve.return_value
+
+        retrieve.side_effect = swap_session
+        with self.assertRaises(CommandError):
+            self.sync_customer()
+        self.account.refresh_from_db()
+        self.assertEqual(self.account.checkout_id, "cs_new")
+        self.assertFalse(prepare_erasure(self.user))

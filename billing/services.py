@@ -9,7 +9,7 @@ from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.urls import reverse
 from django.utils import timezone
 
@@ -128,6 +128,48 @@ def process_event(event):
     else:
         invoice = obj if kind == "invoice.payment_succeeded" else None
         sync_account(account, event_id=event_id, invoice=invoice)
+
+
+def reconcile_checkout(account, api):
+    """Retire a terminal Checkout after a successful, targeted subscription sync.
+
+    A short creation lease says nothing about whether a hosted URL can still
+    accept payment. Query Stripe without a lock and compare the local state
+    again at write time, including any simultaneous checkout or webhook.
+    """
+    if account.status or not account.checkout_id:
+        return
+    if account.checkout_lock_until and account.checkout_lock_until > timezone.now():
+        raise BillingUnavailable
+    session = api.checkout.sessions.retrieve(
+        account.checkout_id, {"expand": ["subscription"]},
+    ).to_dict()
+    if (
+        session.get("id") != account.checkout_id
+        or session.get("customer") != account.customer_id
+        or session.get("livemode") is not account.live
+        or session.get("mode") != "subscription"
+    ):
+        raise BillingUnavailable
+    subscription = session.get("subscription")
+    expired = session.get("status") == "expired" and subscription is None
+    ended = (
+        session.get("status") == "complete"
+        and isinstance(subscription, dict)
+        and subscription.get("customer") == account.customer_id
+        and subscription.get("livemode") is account.live
+        and subscription.get("status") in {"canceled", "incomplete_expired"}
+    )
+    if not expired and not ended:
+        raise BillingUnavailable
+    changed = BillingAccount.objects.filter(
+        Q(checkout_lock_until__isnull=True) | Q(checkout_lock_until__lte=timezone.now()),
+        pk=account.pk, customer_id=account.customer_id, revision=account.revision,
+        checkout_id=account.checkout_id, checkout_key=account.checkout_key,
+        status="", paid_until__isnull=True,
+    ).update(checkout_id="", checkout_key=uuid.uuid4(), revision=F("revision") + 1)
+    if not changed:
+        raise BillingUnavailable
 
 
 def _hosted_url(url, host):

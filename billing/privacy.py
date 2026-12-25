@@ -13,6 +13,7 @@ def prepare_erasure(user):
     for account in accounts:
         if (
             account.status
+            or account.checkout_id
             or (account.paid_until and account.paid_until > now)
             or (account.checkout_lock_until and account.checkout_lock_until > now)
         ):
