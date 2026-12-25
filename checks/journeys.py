@@ -82,25 +82,25 @@ class MemberJourneys(StaticLiveServerTestCase):
         page = context.new_page()
         page.set_default_timeout(8000)
         page.on("pageerror", lambda exc: errors.append(str(exc)))
-        page.on(
-            "response", lambda r: errors.append(r.status) if r.status >= 400 else None
-        )
+        page.on("response", lambda r: errors.append(r.status) if r.status >= 400 else None)
         email = f"reader-{width}@example.org"
         page.goto(self.live_server_url + "/")
         self.fits(page)
-        self.button(page, "Accept optional" if width == 320 else "Reject optional")
-        expect(page.get_by_role("complementary", name="Cookie choices")).to_have_count(
-            0
-        )
+        modal = page.get_by_role("dialog", name="Cookie settings")
+        expect(modal).to_be_visible()
+        self.button(modal, "Accept all" if width == 320 else "Reject optional")
+        expect(page.get_by_text("Cookie preferences saved.")).to_be_visible()
         page.goto(self.live_server_url + "/?gclid=Test.Click_id")
-        page.get_by_role("link", name="Country & currency").click()
-        self.fits(page)
+        expect(modal).to_be_hidden()
+        region = page.get_by_role("banner").get_by_role("link", name="Country & currency")
+        region.click()
+        self.fits(page, "Country and currency")
         page.get_by_label("Country or territory").select_option("FR")
         page.get_by_label("Preferred currency").select_option("EUR")
         self.button(page, "Save preferences")
-        expect(page.get_by_role("link", name="Country & currency")).to_contain_text(
-            "FR / EUR"
-        )
+        expect(region).to_contain_text("FR / EUR")
+        expect(region.locator(".region-flag")).to_be_visible()
+        expect(region).to_have_accessible_name(re.compile("France, Euro"))
         self.newsletter(page, email)
         self.register(page, email, accepted=width == 320)
         self.workspace(page)
@@ -113,9 +113,7 @@ class MemberJourneys(StaticLiveServerTestCase):
 
     def fits(self, page, heading=None):
         if heading:
-            expect(
-                page.get_by_role("heading", name=heading, exact=True)
-            ).to_be_visible()
+            expect(page.get_by_role("heading", name=heading, exact=True)).to_be_visible()
         self.assertTrue(
             page.evaluate("document.documentElement.scrollWidth <= innerWidth"),
             f"Horizontal overflow in {heading or 'form'}",
@@ -128,9 +126,7 @@ class MemberJourneys(StaticLiveServerTestCase):
     def mail_link(self, email, prefix):
         message = mail.outbox[-1]
         self.assertEqual(message.to, [email])
-        link = re.search(
-            re.escape(self.live_server_url + prefix) + r"\S+", message.body
-        )
+        link = re.search(re.escape(self.live_server_url + prefix) + r"\S+", message.body)
         self.assertIsNotNone(link, prefix)
         return link.group()
 
@@ -164,17 +160,13 @@ class MemberJourneys(StaticLiveServerTestCase):
         self.assertFalse(self.events)
         self.button(page, "Verify email")
         self.fits(page, "Sign in")
-        providers = (
-            [Conversion.Provider.GOOGLE, Conversion.Provider.META] if accepted else []
-        )
+        providers = [Conversion.Provider.GOOGLE, Conversion.Provider.META] if accepted else []
         self.assertCountEqual([event.provider for event in self.events], providers)
         for event in self.events:
             self.assertEqual(event.kind, Conversion.Kind.SIGNUP)
             self.assertEqual(event.state, Conversion.State.READY)
             if event.provider == Conversion.Provider.GOOGLE:
-                self.assertEqual(
-                    event.payload["adIdentifiers"], {"gclid": "Test.Click_id"}
-                )
+                self.assertEqual(event.payload["adIdentifiers"], {"gclid": "Test.Click_id"})
         page.locator('[name="login"]').fill(email)
         page.locator('[name="password"]').fill(password)
         self.button(page, "Sign in")
@@ -200,21 +192,29 @@ class MemberJourneys(StaticLiveServerTestCase):
         self.fits(page, "Data deletion")
 
     def preferences(self, page, accepted):
-        page.get_by_role("contentinfo").get_by_role(
-            "link", name="Cookie settings"
-        ).click()
-        self.fits(page, "Cookie settings")
-        ads = page.get_by_label("Allow advertising measurement")
-        analytics = page.get_by_label("Allow usage analytics")
+        footer = page.get_by_role("contentinfo").get_by_role("link", name="Cookie settings")
+        modal = page.get_by_role("dialog", name="Cookie settings")
+        footer.click()
+        expect(modal).to_be_visible()
+        ads = modal.get_by_role("checkbox", name="Marketing")
+        analytics = modal.get_by_role("checkbox", name="Analytics")
         expect(ads).to_be_checked(checked=accepted)
         expect(analytics).to_be_checked(checked=accepted)
         ads.check()
         analytics.uncheck()
-        self.button(page, "Save choices")
+        self.button(modal, "Save choices")
+        expect(page.get_by_text("Cookie preferences saved.")).to_be_visible()
         page.reload()
+        expect(modal).to_be_hidden()
+        footer.click()
         expect(ads).to_be_checked()
         expect(analytics).not_to_be_checked()
-        self.button(page, "Reject optional")
+        self.button(modal, "Reject optional")
+        expect(page.get_by_text("Cookie preferences saved.")).to_be_visible()
         page.reload()
+        expect(modal).to_be_hidden()
+        footer.click()
         expect(ads).not_to_be_checked()
         expect(analytics).not_to_be_checked()
+        self.button(modal, "Close cookie settings")
+        expect(footer).to_be_focused()

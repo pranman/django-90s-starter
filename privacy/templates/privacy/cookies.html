@@ -11,21 +11,19 @@
     <p><strong>csrftoken</strong> helps prevent unauthorised form submissions. Django refreshes this security cookie when a form needs it. Its default lifetime is 364 days.</p>
     <p><strong>messages</strong> carries temporary feedback, such as confirmation of a saved setting, until the next page displays it.</p>
     <p><strong>dialup.theme</strong> stores your selected colour theme for this tab. It uses session storage only after you choose a theme.</p>
-    <p><strong>privacy_choices</strong> remembers refusal or a reference to your permission record for 180 days. You can change your decision at any time.</p>
+    <p><strong>privacy_choices</strong> is a signed cookie that remembers your decision for 180 days. If every service you select is inactive, the choice stays in this browser. If you opt into an active service, the cookie references a permission record on our server. You can change your decision at any time.</p>
     <h2>Optional uses</h2>
-    {% if analytics_available or advertising_available %}
-      <p>{% include "privacy/purposes.html" %}</p>
-      {% if advertising_available %}
-        <p>Approved reports include a hashed verified email, event reference, event type and time. Reports about paid subscriptions also include amount and currency. We check permission before sending each report.</p>
-        {% if google_available %}<p>Google Ads may receive a click identifier from the landing URL (<code>gclid</code>, <code>gbraid</code> or <code>wbraid</code>). We only collect these identifiers after opt-in and limit their use to 30 days.</p>{% endif %}
-        {% if meta_available %}<p>Meta receives your browser’s user agent through its Conversions API. This integration does not set Meta cookies or load a browser pixel.</p>{% endif %}
-        <p>Advertising attribution follows your active permission for up to 180 days. Outgoing conversion data is limited to seven days. Withdrawal stops further reporting. See the privacy notice for provider retention.</p>
-      {% endif %}
-    {% else %}
-      <p>No optional analytics or advertising measurement is enabled.</p>
+    <p>Analytics and Marketing are separate choices. Both start off. We can save your preferences while a service is inactive. We ask again before using a new provider.</p>
+    <p><strong>Analytics</strong> helps us understand how people use the service. {% if analytics_available %}We use it only with your permission.{% else %}Analytics is currently inactive.{% endif %}</p>
+    <p><strong>Marketing</strong> measures which ads lead to sign-ups and paid subscriptions{% if track_renewals %}, including automatic renewals{% endif %}. {% if not advertising_available %}Advertising measurement is currently inactive.{% endif %}</p>
+    {% if advertising_available %}
+      <p>Approved reports include a hashed verified email, event reference, event type and time. Reports about paid subscriptions also include amount and currency. We check permission before sending each report.</p>
+      {% if google_available %}<p>Google Ads may receive a click identifier from the landing URL (<code>gclid</code>, <code>gbraid</code> or <code>wbraid</code>). We only collect these identifiers after opt-in and limit their use to 30 days.</p>{% endif %}
+      {% if meta_available %}<p>Meta receives your browser’s user agent through its Conversions API. This integration does not set Meta cookies or load a browser pixel.</p>{% endif %}
+      <p>Advertising attribution follows your active permission for up to 180 days. Outgoing conversion data is limited to seven days. Withdrawal stops further reporting. See the privacy notice for provider retention.</p>
     {% endif %}
     <p>External payment pages may use their own security or fraud prevention technologies. Check the provider’s notice when you visit those pages.</p>
-    <p>Changing your preferences here also updates our server records. Clearing browser storage alone cannot withdraw a previous server-side permission. If you lost access to the browser, sign in to withdraw or contact us.</p>
+    <p>Use Cookie settings to withdraw permission. Clearing browser storage alone cannot withdraw a previous server-side permission. If you lost access to the browser, sign in to withdraw or contact us.</p>
     <div class="row">
       <a class="button" href="{% url 'privacy:preferences' %}">Cookie settings</a>
       <a href="{% url 'privacy:policy' %}">Privacy notice</a>

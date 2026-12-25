@@ -1,0 +1,162 @@
+html:has(#cookie-dialog[open]) { overflow: hidden; }
+#cookie-dialog {
+  width: min(540px, 100% - 30px);
+  max-width: none;
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  color: var(--ink);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 58px 12px;
+}
+#cookie-dialog::backdrop { background: rgb(21 13 53 / 48%); }
+#cookie-dialog .titlebar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 0 4px 0 16px;
+  border-radius: 0;
+}
+#cookie-dialog .cookie-close {
+  order: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 9px;
+  outline-width: 2px;
+  outline-offset: -6px;
+  outline-color: currentColor;
+}
+.cookie-close svg { fill: #fffbee; }
+.cookie-close:hover svg { fill: var(--yellow); }
+.cookie-form {
+  padding: 22px 24px 8px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+.cookie-intro {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.cookie-intro svg { flex: none; }
+.cookie-intro p { margin-top: 6px; text-wrap: balance; }
+.cookie-purposes {
+  border: 2px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+}
+.cookie-option {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 11px 14px;
+}
+.cookie-option + .cookie-option { border-top: 1px dashed var(--line); }
+#dialup form .cookie-option label[for], .cookie-option strong {
+  padding: 0;
+  margin: 0;
+  font: bold 16px/1.4 var(--mono);
+}
+.cookie-option p {
+  grid-column: 1 / -1;
+  color: var(--quiet);
+  font: 14px/1.4 Arial, sans-serif;
+}
+.cookie-always {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: bold;
+}
+/* The label covers the whole row, without adding the description to its name. */
+.cookie-option label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+#dialup .cookie-option input[type=checkbox] {
+  position: relative;
+  appearance: none;
+  cursor: pointer;
+  border: 2px solid var(--line);
+  border-radius: 14px;
+  margin: 0;
+  width: 46px;
+  height: 24px;
+  background: var(--strip);
+}
+.cookie-option input::before {
+  content: "";
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 2px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+#dialup .cookie-option input[type=checkbox]:checked {
+  border-color: var(--on-colour);
+  background: var(--mint);
+}
+.cookie-option input:checked::before {
+  transform: translateX(22px);
+  background: var(--on-colour);
+}
+.cookie-memory {
+  margin-block: 12px 16px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.cookie-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+#dialup .cookie-actions .button { padding-inline: 6px; }
+.cookie-links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 8px;
+  font-size: 14px;
+  font-weight: bold;
+}
+.cookie-links a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+@media (max-width: 482px) {
+  .cookie-form { padding: 16px 14px 4px; font-size: 14px; }
+  .cookie-intro { align-items: start; gap: 10px; margin-bottom: 12px; }
+  .cookie-intro svg { width: 42px; height: 42px; }
+  .cookie-option { padding: 9px 11px; }
+  .cookie-memory { margin-block: 10px 12px; }
+  .cookie-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  #dialup .cookie-actions .button { font-size: 14px; }
+  .cookie-actions .button:last-child { grid-column: 1 / -1; }
+  .cookie-links { gap: 15px; font-size: 13px; }
+}
+@media (max-height: 600px) {
+  .cookie-form { padding-top: 12px; }
+  #cookie-dialog .cookie-option { padding-block: 7px; }
+  .cookie-links { margin-top: 4px; }
+}
+@media (forced-colors: active) {
+  #dialup .cookie-option input[type=checkbox] { appearance: auto; width: 24px; }
+  .cookie-option input::before { content: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dialup .cookie-actions .button { transform: none; }
+}

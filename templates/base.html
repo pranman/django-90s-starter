@@ -11,6 +11,8 @@
   <link rel="stylesheet" href="{% static 'css/dialup.css' %}">
   <link rel="stylesheet" href="{% static 'css/regions.css' %}">
   <script defer src="{% static 'js/dialup.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/cookies.css' %}">
+  <script defer src="{% static 'js/cookies.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
 <body>
@@ -18,8 +20,8 @@
   <a class="skip" href="#main">Skip to content</a>
   <header class="mast">
     <div class="shell mast-inner">
-      <a class="wordmark" href="{% url 'home' %}"><img src="{% static 'art/floppy.svg' %}" alt="" width="33" height="33">{{ site_name }}</a>
-      {% include "regions/selector.html" %}
+      <a class="wordmark" href="{% url 'home' %}"><img src="{% static 'art/floppy.svg' %}" alt="" width="33" height="33">{{ site_name|default:"Home" }}</a>
+      {% if region_country %}{% include "regions/selector.html" %}{% endif %}
       <nav aria-label="Main">
         {% block navigation %}
         {% if user.is_authenticated %}
@@ -40,7 +42,8 @@
       </button>
     </div>
   </header>
-  {% include 'privacy/banner.html' %}
+  {# A server error may render without request context. Keep the plain footer link then. #}
+  {% if notice_revision and csrf_token %}{% include 'privacy/banner.html' %}{% endif %}
   <main id="main" class="shell" tabindex="-1">
     {% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
     {% block content %}{% endblock %}
@@ -49,7 +52,7 @@
     <span>Made with <svg aria-label="love" role="img" width="16" height="14" viewBox="0 0 16 14"><path fill="#fb557f" stroke="currentColor" d="M3 1h3v2h4V1h3v2h2v5h-2v2h-2v2H9v1H7v-1H5v-2H3V8H1V3h2z"/></svg> and Django</span>
     <a href="{% url 'privacy:policy' %}">Privacy</a>
     <a href="{% url 'privacy:cookies' %}">Cookies</a>
-    <a href="{% url 'privacy:preferences' %}">Cookie settings</a>
+    <a href="{% url 'privacy:preferences' %}" data-cookie-settings>Cookie settings</a>
     <a href="{% url 'privacy:terms' %}">Terms</a>
     {% block footer_links %}<a href="https://github.com/pranman/django-90s-starter">GitHub ↗</a>{% endblock %}
   </footer>

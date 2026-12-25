@@ -5,12 +5,11 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required, permission_required
 from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 
 from .erasure import ReviewBlocked, open_request, resolve, withdraw_request
 from .models import ErasureRequest
+from .navigation import consent_redirect
 from .services import revision, set_choices
 
 
@@ -22,12 +21,7 @@ def consent(request):
     if action != "reject" and request.POST.get("revision") != revision():
         messages.warning(request, "Cookie options changed. Please check your choices again.")
         return redirect("privacy:preferences")
-    destination = request.POST.get("next", "")
-    if not destination.startswith("/") or not url_has_allowed_host_and_scheme(
-        destination, allowed_hosts=set(), require_https=True
-    ):
-        destination = reverse("privacy:preferences")
-    response = redirect(destination)
+    response = redirect(consent_redirect(request.POST.get("next", "")))
     set_choices(
         request,
         response,

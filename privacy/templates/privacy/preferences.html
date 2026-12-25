@@ -5,31 +5,20 @@
   <div class="titlebar yellow">settings.exe</div>
   <div class="body stack">
     <h1>Cookie settings</h1>
-    <p>Essential storage supports secure sign-in, forms and preferences you request. You can use the service without optional tracking.</p>
-    {% if analytics_available or advertising_available %}
-      <p>{% include "privacy/purposes.html" %}</p>
-      <form method="post" action="{% url 'privacy:consent' %}" class="stack">
-        {% csrf_token %}
-        <input type="hidden" name="revision" value="{{ notice_revision }}">
-        {% if analytics_available %}
-          <label><input type="checkbox" name="analytics"{% if consent.analytics %} checked{% endif %}> Allow usage analytics</label>
-        {% endif %}
-        {% if advertising_available %}
-          <label><input type="checkbox" name="advertising"{% if consent.advertising %} checked{% endif %}> Allow advertising measurement</label>
-        {% endif %}
-        <p class="muted">We remember your choice for 180 days. Saving while signed in revokes previous permissions on other devices.</p>
-        <div class="row">
-          <button type="submit" class="button" name="action" value="reject">Reject optional</button>
-          <button type="submit" class="button" name="action" value="save">Save choices</button>
-        </div>
-      </form>
-    {% else %}
-      <p class="notice">Only essential storage is in use. Optional tracking is turned off.</p>
-      <form method="post" action="{% url 'privacy:consent' %}">
-        {% csrf_token %}
-        <button class="button" type="submit" name="action" value="reject">Withdraw any previous permissions</button>
-      </form>
+    <p>Choose which optional uses you allow. You can use the service with essential storage alone.</p>
+    {% if not analytics_available and not advertising_available %}
+      <p class="notice">No optional services are active. We’ll ask again if that changes.</p>
     {% endif %}
+    <form method="post" action="{% url 'privacy:consent' %}" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="revision" value="{{ notice_revision }}">
+      {% include "privacy/purposes.html" with scope="preferences" %}
+      <p class="muted">We remember your choices for 180 days. Saving while signed in revokes previous permissions on other devices.</p>
+      <div class="row">
+        <button type="submit" class="button" name="action" value="reject">Reject optional</button>
+        <button type="submit" class="button" name="action" value="save">Save choices</button>
+      </div>
+    </form>
     <div class="row">
       <a href="{% url 'privacy:cookies' %}">Cookie details</a>
       <a href="{% url 'privacy:policy' %}">Privacy notice</a>

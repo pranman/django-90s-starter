@@ -12,13 +12,11 @@
     <p>If you subscribe, Stripe processes payment details through its hosted pages. We retain customer and subscription identifiers, invoice references, amounts and currencies to manage access, renewals, refunds and accounting obligations.</p>
     <p>We send account messages through our email provider. If you confirm newsletter signup, we use your email and consent record to send updates. Use the unsubscribe link in any newsletter to stop these messages. Opting out leaves your account and necessary service emails in place.</p>
     <h2>Optional measurement</h2>
-    {% if analytics_available or advertising_available %}
-      <p>{% include "privacy/purposes.html" %}</p>
-      {% if advertising_available %}
-        <p>Conversion reports can include a hashed verified email for matching, an event identifier, time, amount and currency. A hash can still be linked to you. {% if google_available %}We may share a click identifier with Google Ads. {% endif %}{% if meta_available %}We send the browser’s user agent to Meta. {% endif %}These reports help us measure sign-ups and subscriptions.</p>
-      {% endif %}
-    {% else %}
-      <p>Optional tracking is disabled.</p>
+    <p>We remember your Analytics and Marketing choices for up to 180 days. We can save a choice while a service is inactive. We ask again before using a new provider. Newsletter signup is separate.</p>
+    <p><strong>Analytics</strong> {% if analytics_available %}helps us understand site usage if you opt in.{% else %}is currently inactive.{% endif %}</p>
+    <p><strong>Marketing</strong> {% if advertising_available %}helps us measure sign-ups and paid subscriptions{% if track_renewals %}, including automatic renewals{% endif %}, if you opt in.{% else %}measurement is currently inactive.{% endif %}</p>
+    {% if advertising_available %}
+      <p>Conversion reports can include a hashed verified email for matching, an event identifier, time, amount and currency. A hash can still be linked to you. {% if google_available %}We may share a click identifier with Google Ads. {% endif %}{% if meta_available %}We send the browser’s user agent to Meta.{% endif %}</p>
     {% endif %}
     <p>You can withdraw permission in <a href="{% url 'privacy:preferences' %}">Cookie settings</a>. Withdrawal stops future consent-based processing and does not undo reports already sent.</p>
     <h2>Providers and retention</h2>

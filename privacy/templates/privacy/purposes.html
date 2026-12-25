@@ -1,6 +1,34 @@
-{% if analytics_available %}Optional analytics help us understand site usage.{% endif %}
-{% if advertising_available %}
-  With your permission, we share data about sign-ups and new subscriptions{% if track_renewals %} and automatic renewals{% endif %}, including a hashed email,
-  with {% if google_available %}Google Ads{% endif %}{% if google_available and meta_available %} and {% endif %}{% if meta_available %}Meta{% endif %}
-  to measure advertising.
-{% endif %}
+<div class="cookie-purposes">
+  <div class="cookie-option">
+    <strong>Essential</strong>
+    <span class="cookie-always">
+      <svg width="12" height="14" viewBox="0 0 12 14" aria-hidden="true">
+        <path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/>
+        <path fill="currentColor" d="M1 5h10v8H1z"/>
+      </svg>
+      Always on
+    </span>
+    <p>For sign-in, forms and preferences.</p>
+  </div>
+  <div class="cookie-option">
+    <label for="{{ scope }}-analytics">Analytics</label>
+    <input type="checkbox" id="{{ scope }}-analytics" name="analytics"{% if consent.analytics_selected %} checked{% endif %}
+           aria-describedby="{{ scope }}-analytics-info">
+    <p id="{{ scope }}-analytics-info">
+      Shows how people use the site.{% if not analytics_available and advertising_available %} No analytics service is active.{% endif %}
+    </p>
+  </div>
+  <div class="cookie-option">
+    <label for="{{ scope }}-marketing">Marketing</label>
+    <input type="checkbox" id="{{ scope }}-marketing" name="advertising"{% if consent.advertising_selected %} checked{% endif %}
+           aria-describedby="{{ scope }}-marketing-info">
+    <p id="{{ scope }}-marketing-info">
+      {% if advertising_available %}
+        To measure ads, we share your hashed email and details of sign-ups and new subscriptions{% if track_renewals %}, including automatic renewals{% endif %}
+        with {% if google_available %}Google Ads{% endif %}{% if google_available and meta_available %} and {% endif %}{% if meta_available %}Meta{% endif %}.
+      {% else %}
+        Measures how well ads work.{% if analytics_available %} No ad service is active.{% endif %}
+      {% endif %}
+    </p>
+  </div>
+</div>

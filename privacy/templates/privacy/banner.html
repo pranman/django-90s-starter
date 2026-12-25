@@ -1,19 +1,57 @@
-{% if not consent.decided and request.resolver_match.view_name != 'privacy:preferences' %}
-  {% if analytics_available or advertising_available %}
-    <aside class="shell notice stack" aria-label="Cookie choices">
-      <p><strong>Cookie choices</strong> · Essential cookies support sign-in and security.
-        {% include "privacy/purposes.html" %}
-        You can change this later in <a href="{% url 'privacy:preferences' %}">Cookie settings</a>.
-      </p>
-      <form method="post" action="{% url 'privacy:consent' %}" class="row">
-        {% csrf_token %}
-        <input type="hidden" name="revision" value="{{ notice_revision }}">
-        <input type="hidden" name="next" value="{{ request.path }}">
-        <button class="button" type="submit" name="action" value="reject">Reject optional</button>
-        <button class="button" type="submit" name="action" value="accept">Accept optional</button>
-        <a class="button" href="{% url 'privacy:preferences' %}">Manage choices</a>
-        <a href="{% url 'privacy:cookies' %}">Cookie details</a>
-      </form>
+{% if show_cookie_popup %}
+  <noscript>
+    <aside class="shell notice" aria-label="Cookie choices">
+      We use essential cookies. You can choose whether to allow analytics and marketing in
+      <a href="{% url 'privacy:preferences' %}">Cookie settings</a>.
     </aside>
-  {% endif %}
+  </noscript>
 {% endif %}
+<dialog id="cookie-dialog" class="window" aria-labelledby="cookie-title" aria-describedby="cookie-summary"
+        hidden{% if show_cookie_popup %} data-cookie-auto{% endif %}>
+  <div class="titlebar pink">
+    cookies.exe
+    <button class="cookie-close" type="button" aria-label="Close cookie settings" autofocus>
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+        <rect x="1" y="1" width="20" height="20" rx="3" stroke="currentColor" stroke-width="2"/>
+        <path d="m7 7 8 8m0-8-8 8" stroke="currentColor" stroke-width="2.5"/>
+      </svg>
+    </button>
+  </div>
+  <form class="cookie-form" method="post" action="{% url 'privacy:consent' %}" autocomplete="off">
+    {% csrf_token %}
+    <input type="hidden" name="revision" value="{{ notice_revision }}">
+    <input type="hidden" name="next" value="{{ cookie_return_path }}">
+    <div class="cookie-intro">
+      <svg width="60" height="60" viewBox="0 0 24 24" shape-rendering="crispEdges" aria-hidden="true">
+        <path fill="#211839" d="M8 1h7v4h2v2h2v2h4v7h-2v3h-2v2h-3v2H8v-2H5v-2H3v-3H1V8h2V5h2V3h3z"/>
+        <path fill="#e58945" d="M8 2h6v4h2v2h2v2h4v6h-2v3h-2v1h-3v2H8v-2H5v-2H4v-3H2V8h2V5h2V4h2z"/>
+        <path fill="#ffca70" d="M8 2h6v4h2v2h2v2h3v4h-2v3h-3v2H8v-1H5v-2H3V8h1V6h2V4h2z"/>
+        <path fill="#fff2bb" d="M8 3h5v1H8zM5 6h2v2H5zM3 9h1v4H3z"/>
+        <path fill="#753c37" d="M9 5h3v2H9zM4 10h2v2H4zM17 16h2v2h-2zM9 18h2v2H9zM18 2h2v2h-2zM21 6h2v2h-2z"/>
+        <path fill="#211839" d="M7 10h2v3H7zM15 10h2v3h-2zM10 14h1v1h2v-1h1v2h-4z"/>
+        <path fill="#fa7280" d="M5 13h3v1H5zM16 13h3v1h-3z"/>
+      </svg>
+      <div>
+        <h2 id="cookie-title">Cookie settings</h2>
+        <p id="cookie-summary">
+          {% if analytics_available or advertising_available %}
+            Choose what to allow. You can change your mind anytime.
+          {% else %}
+            No optional services are active. We’ll ask again if that changes.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+    {% include "privacy/purposes.html" with scope="dialog" %}
+    <p class="cookie-memory">We remember your choices for 180 days.{% if user.is_authenticated %} Saving revokes previous permissions on other devices.{% endif %}</p>
+    <div class="cookie-actions">
+      <button class="button" type="submit" name="action" value="reject">Reject optional</button>
+      <button class="button" type="submit" name="action" value="accept">Accept all</button>
+      <button class="button mint" type="submit" name="action" value="save">Save choices</button>
+    </div>
+    <div class="cookie-links">
+      <a href="{% url 'privacy:cookies' %}">Cookie details</a>
+      <a href="{% url 'privacy:policy' %}">Privacy notice</a>
+    </div>
+  </form>
+</dialog>

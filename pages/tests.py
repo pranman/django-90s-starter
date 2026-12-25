@@ -3,13 +3,23 @@ from unittest.mock import patch
 
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase, override_settings
+from django.test import Client, RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.views.defaults import server_error
 
 from billing.models import BillingAccount
 
 from .models import SavedPick
+
+
+class ErrorPageTests(SimpleTestCase):
+    def test_server_error_without_request_context_has_working_fallbacks(self):
+        response = server_error(RequestFactory().get("/"))
+        self.assertContains(response, ">Home</a>", status_code=500)
+        self.assertNotContains(response, 'class="region-selector"', status_code=500)
+        self.assertNotContains(response, 'id="cookie-dialog"', status_code=500)
+        self.assertContains(response, reverse("privacy:preferences"), status_code=500)
 
 
 class PageTests(TestCase):

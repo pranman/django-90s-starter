@@ -6,7 +6,7 @@ Keep the account, billing and communication apps separate from your product. The
 
 1. Set `DJANGO_SITE_NAME` in the environment and restart. The header, account email subjects and page titles share this value.
 2. Edit the introduction in `templates/home.html`. Replace the source link, description and footer in `templates/base.html`. Change the artwork in `static/art/` and the three palettes in `static/css/dialup.css`. The paper, ink, borders, accent fills and focus outlines are CSS variables.
-3. Keep the header, main landmark, messages, policy links, consent banner and region picker in the base template. Avoid third-party fonts or embeds that make requests before consent.
+3. Keep the header flag and currency selector, main landmark, messages, policy links and cookie dialog in the base template. Retain the **Cookie settings** footer link so a visitor can change their mind on any page, including without JavaScript. Avoid third-party fonts or embeds that make requests before consent.
 4. Update the offer on the [plans screen](../billing/templates/billing/plans.html), the newsletter wording, sender identity and all legal notices. Revisit consent versions if the purpose changes.
 
 ## Keep one example

@@ -16,7 +16,7 @@ from django.utils import timezone
 from billing.models import BillingAccount
 from marketing.delivery import deliver
 from marketing.models import Conversion
-from newsletter.consent import prepare_subscription
+from newsletter.consent import link, prepare_subscription
 from newsletter.models import Subscriber
 from pages.models import SavedPick
 
@@ -40,15 +40,19 @@ class ConsentTests(TestCase):
 
     def test_default_off_and_equal_choices_with_no_third_party_requests(self):
         page = self.client.get(reverse("home"))
-        self.assertContains(page, "Reject optional")
-        self.assertContains(page, "Accept optional")
-        self.assertContains(page, "Manage choices")
+        self.assertContains(page, "data-cookie-auto")
+        for label in ("Essential", "Analytics", "Marketing", "Reject optional", "Accept all", "Save choices"):
+            self.assertContains(page, label)
         self.assertNotContains(page, "googletagmanager.com")
         self.assertNotContains(page, "connect.facebook.net")
         self.assertNotIn(COOKIE, page.cookies)
         self.assertFalse(page.context["consent"].advertising)
         preferences = self.client.get(reverse("privacy:preferences"))
+        self.assertNotContains(preferences, 'name="analytics" checked')
         self.assertNotContains(preferences, 'name="advertising" checked')
+        for scope in ("dialog", "preferences"):
+            for name in ("analytics", "marketing"):
+                self.assertContains(preferences, f'id="{scope}-{name}"', count=1)
         self.assertFalse(ConsentReceipt.objects.exists())
 
     def test_consent_requires_post_and_csrf_and_avoids_external_redirect(self):
@@ -60,17 +64,86 @@ class ConsentTests(TestCase):
         self.assertTrue(response.cookies[COOKIE]["httponly"])
         self.assertEqual(response.cookies[COOKIE]["samesite"], "Lax")
         self.assertFalse(ConsentReceipt.objects.exists())
-        self.assertNotContains(self.client.get(reverse("home")), "Accept optional")
+        home = self.client.get(reverse("home"))
+        self.assertNotContains(home, "data-cookie-auto")
+        self.assertContains(home, 'id="cookie-dialog"')
+
+    @override_settings(
+        ANALYTICS_ENABLED=False, ADVERTISING_ENABLED=False,
+        GOOGLE_ADS_ENABLED=False, META_CAPI_ENABLED=False,
+    )
+    def test_disabled_services_remember_independent_choices_without_granting_access(self):
+        owner = User.objects.create_user("visitor")
+        self.client.force_login(owner)
+        first = self.client.get(reverse("home"))
+        self.assertContains(first, "data-cookie-auto")
+        self.assertContains(first, "No optional services are active")
+        for analytics, advertising in ((True, False), (False, True), (True, True)):
+            with self.subTest(analytics=analytics, advertising=advertising):
+                self.choose(
+                    "accept" if analytics and advertising else "save",
+                    analytics="on" if analytics else "", advertising="on" if advertising else "",
+                )
+                settings_page = self.client.get(reverse("privacy:preferences"))
+                choice = settings_page.context["consent"]
+                self.assertEqual(choice.analytics_selected, analytics)
+                self.assertEqual(choice.advertising_selected, advertising)
+                self.assertFalse(choice.analytics)
+                self.assertFalse(choice.advertising)
+                self.assertIsNone(choice.id)
+                self.assertFalse(can_track(owner.pk, choice.id))
+                self.assertNotContains(self.client.get(reverse("home")), "data-cookie-auto")
+                for name, selected in (("analytics", analytics), ("advertising", advertising)):
+                    self.assertContains(settings_page, f'name="{name}" checked', count=2 if selected else 0)
+        self.assertFalse(ConsentReceipt.objects.exists())
+        for enabled in ({"ANALYTICS_ENABLED": True}, {"ADVERTISING_ENABLED": True, "GOOGLE_ADS_ENABLED": True}):
+            with self.settings(**enabled):
+                page = self.client.get(reverse("home"))
+                self.assertContains(page, "data-cookie-auto")
+                self.assertFalse(page.context["consent"].decided)
+                self.assertFalse(can_track(owner.pk, choice.id))
 
     @override_settings(ANALYTICS_ENABLED=False, ADVERTISING_ENABLED=False)
-    def test_disabled_features_do_not_offer_or_accept_tracking(self):
-        self.choose("accept")
+    def test_anonymous_inactive_preferences_are_signed_and_do_not_query_the_database(self):
+        self.choose(analytics="on")
+        with self.assertNumQueries(0):
+            page = self.client.get(reverse("home"))
+            choice = page.context["consent"]
+            self.assertTrue(choice.analytics_selected)
+            self.assertFalse(choice.advertising_selected)
+            self.assertIsNone(choice.id)
+            self.assertNotContains(page, "data-cookie-auto")
+        self.client.cookies[COOKIE] = self.client.cookies[COOKIE].value + "changed"
+        self.assertContains(self.client.get(reverse("home")), "data-cookie-auto")
         self.assertFalse(ConsentReceipt.objects.exists())
-        self.assertNotContains(self.client.get(reverse("home")), "Accept optional")
+
+    @override_settings(NEWSLETTER_ENABLED=True)
+    def test_popup_never_obstructs_notices_or_forwards_tokens(self):
         for name in ("policy", "terms", "cookies", "preferences"):
             response = self.client.get(reverse(f"privacy:{name}"))
-            self.assertEqual(response.status_code, 200)
-            self.assertContains(response, "Cookie settings")
+            self.assertNotContains(response, "data-cookie-auto")
+            self.assertContains(response, 'id="cookie-dialog"')
+        subscriber = prepare_subscription("visitor@example.org")
+        links = [
+            link("confirm", subscriber.consent_id, ""),
+            link("unsubscribe", subscriber.consent_id, ""),
+            reverse("account_confirm_email", args=["a-private-key"]),
+            reverse("account_reset_password_from_key", args=["abc", "private-key"]),
+        ]
+        fallback = reverse("privacy:preferences")
+        for path in links:
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertNotContains(page, "data-cookie-auto")
+                self.assertEqual(page.context["cookie_return_path"], fallback)
+                self.assertNotContains(page, f'name="next" value="{path}"')
+                self.assertRedirects(self.choose("reject", next=path), fallback)
+                self.client.cookies.clear()
+        page = self.client.get("/?gclid=private-click&code=private-code")
+        self.assertEqual(page.context["cookie_return_path"], "/")
+        self.assertNotContains(page, "private-click")
+        self.assertNotContains(page, "private-code")
+        self.assertRedirects(self.choose("reject", next="/"), "/")
 
     def test_tampered_cookie_and_changed_notice_fail_closed(self):
         self.choose("accept")
@@ -82,7 +155,7 @@ class ConsentTests(TestCase):
         with self.settings(META_CAPI_ENABLED=True):
             page = self.client.get(reverse("home"))
             self.assertFalse(page.context["consent"].advertising)
-            self.assertContains(page, "Accept optional")
+            self.assertContains(page, "data-cookie-auto")
             self.client.post(reverse("privacy:consent"), {"revision": old_revision, "action": "accept"})
             self.assertEqual(ConsentReceipt.objects.count(), 1)
         self.client.cookies[COOKIE] = self.client.cookies[COOKIE].value + "extra"
@@ -131,7 +204,7 @@ class ConsentTests(TestCase):
         value = self.client.cookies[COOKIE].value
         with self.settings(ANALYTICS_ENABLED=False, ADVERTISING_ENABLED=False):
             self.assertContains(
-                self.client.get(reverse("privacy:preferences")), "Withdraw any previous permissions"
+                self.client.get(reverse("privacy:preferences")), "Reject optional"
             )
             self.choose("reject")
         self.client.cookies[COOKIE] = value
