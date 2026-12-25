@@ -93,7 +93,11 @@ body { background: var(--wall); }
 #dialup label:has(+ input[type=checkbox]), #dialup label:has(input[type=radio]) { display: inline-block; }
 #dialup input:is([type=checkbox],[type=radio]) { width: 18px; height: 18px; accent-color: var(--focus); vertical-align: middle; }
 #dialup .helptext, .muted, .mini-status { font-size: 14px; color: var(--quiet); }
-#dialup .helptext { display: block; margin-top: 6px; }
+#dialup .helptext { display: block; margin-block: 6px 10px; }
+#dialup .helptext a { display: inline-flex; align-items: center; min-height: 32px; }
+#dialup form label:has(+ input[type=checkbox]) { padding-block: 8px; }
+#dialup :is(input, textarea)::placeholder { color: var(--quiet); opacity: 1; }
+#dialup aside.notice { margin-top: 20px; }
 .helptext ul, .errorlist { padding-left: 18px; }
 .errorlist, .error { color: var(--error); font-weight: bold; }
 .errorlist { margin-block: 5px; font-size: 14px; }
@@ -158,7 +162,7 @@ body { background: var(--wall); }
   .entry .button { padding-inline: 12px; }
 }
 @media (pointer: coarse) {
-  #dialup :is(button, .button.small, nav a, .foot a, .text-link) { min-height: 44px; }
+  #dialup :is(button, .button.small, nav a, .foot a, .text-link, .helptext a) { min-height: 44px; }
   #dialup .foot a { display: inline-flex; align-items: center; }
 }
 @media (prefers-reduced-motion: reduce) {

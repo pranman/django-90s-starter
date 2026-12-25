@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   local:
     runs-on: ${{ matrix.os }}
@@ -37,6 +41,29 @@ jobs:
           "$py" manage.py makemigrations --check --dry-run
           "$py" manage.py test
           "$py" manage.py collectstatic --noinput --verbosity 0
+
+  browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Prepare disposable browser checks
+        run: |
+          python bootstrap.py
+          .venv/bin/python -m pip install playwright==1.66.1
+          .venv/bin/python -m playwright install --with-deps chromium firefox webkit
+          curl -fsSL https://registry.npmjs.org/axe-core/-/axe-core-4.14.0.tgz | tar xOz package/axe.min.js > "$RUNNER_TEMP/axe.min.js"
+          echo "20c09fe157a8a34a30e241aaa1fcdade657734f08ab379ecfbeb7d45cc46e878  $RUNNER_TEMP/axe.min.js" | sha256sum -c -
+      - name: Test phone and desktop sizes in all three engines
+        run: |
+          for engine in chromium firefox webkit; do
+            BROWSER="$engine" AXE_SCRIPT="$RUNNER_TEMP/axe.min.js" .venv/bin/python manage.py test checks.browser
+          done
 
   services:
     runs-on: ubuntu-24.04
