@@ -1,6 +1,6 @@
 from datetime import timedelta
 from io import StringIO
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
@@ -14,6 +14,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from billing.models import BillingAccount
+from marketing.delivery import deliver
+from marketing.models import Conversion
 from newsletter.consent import prepare_subscription
 from newsletter.models import Subscriber
 from pages.models import SavedPick
@@ -139,6 +141,41 @@ class ConsentTests(TestCase):
         self.choose("accept")
         ConsentReceipt.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
         self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
+
+    @override_settings(
+        SITE_URL="https://app.example.org", DEBUG=False, STRIPE_LIVE_MODE=True,
+        GOOGLE_ADS_CUSTOMER_ID="1234567890", GOOGLE_ADS_SIGNUP_ACTION_ID="123",
+        GOOGLE_ADS_PURCHASE_ACTION_ID="456", META_CAPI_ENABLED=True, META_PIXEL_ID="999",
+    )
+    def test_destination_or_deployment_change_discards_old_queue(self):
+        owner = User.objects.create_user("reader", "reader@example.org")
+        self.client.force_login(owner)
+        self.choose("accept")
+        receipt = ConsentReceipt.objects.get()
+        self.assertTrue(can_track(owner.pk, receipt.pk))
+        with self.settings(GOOGLE_OAUTH_CLIENT_SECRET="rotated", META_CAPI_ACCESS_TOKEN="rotated"):
+            self.assertEqual(revision(), receipt.revision)
+        with self.settings(DEBUG=True):
+            self.assertFalse(can_track(owner.pk, receipt.pk))
+        providers = Mock()
+        for key, value in (
+            ("GOOGLE_ADS_CUSTOMER_ID", "9876543210"),
+            ("GOOGLE_ADS_SIGNUP_ACTION_ID", "111"),
+            ("GOOGLE_ADS_PURCHASE_ACTION_ID", "222"),
+            ("META_PIXEL_ID", "333"),
+            ("SITE_URL", "https://other.example.org"),
+            ("STRIPE_LIVE_MODE", False),
+        ):
+            item = Conversion.objects.create(
+                id=key, consent=receipt, occurred_at=timezone.now(), payload={},
+                provider=Conversion.Provider.META if key == "META_PIXEL_ID" else Conversion.Provider.GOOGLE,
+                kind=Conversion.Kind.SIGNUP,
+            )
+            with self.subTest(key=key), self.settings(**{key: value}):
+                self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
+                self.assertEqual(deliver(item, providers), "discarded")
+                self.assertFalse(Conversion.objects.filter(pk=item.pk).exists())
+        providers.send.assert_not_called()
 
 
 @override_settings(

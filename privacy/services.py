@@ -1,7 +1,9 @@
 """Purpose-specific opt-ins. Check again at dispatch, including off-request jobs."""
 
+import json
 from dataclasses import dataclass
 from datetime import timedelta
+from hashlib import sha256
 from uuid import UUID
 
 from django.apps import apps
@@ -36,9 +38,25 @@ def renewals_enabled():
 
 
 def revision():
-    # A newly enabled recipient or event must never inherit a previous opt-in.
-    flags = (settings.ANALYTICS_ENABLED, google_enabled(), meta_enabled(), renewals_enabled())
-    return NOTICE_VERSION + "." + "".join(str(int(flag)) for flag in flags)
+    # Scope to the deployment and actual recipients, never credentials. Old queues
+    # must fail the same check as old cookies after a destination or mode change.
+    scope = {
+        "site": settings.SITE_URL,
+        "debug": settings.DEBUG,
+        "live": settings.STRIPE_LIVE_MODE,
+        "analytics": settings.ANALYTICS_ENABLED,
+        "renewals": renewals_enabled(),
+    }
+    if google_enabled():
+        scope["google"] = (
+            getattr(settings, "GOOGLE_ADS_CUSTOMER_ID", ""),
+            getattr(settings, "GOOGLE_ADS_SIGNUP_ACTION_ID", ""),
+            getattr(settings, "GOOGLE_ADS_PURCHASE_ACTION_ID", ""),
+        )
+    if meta_enabled():
+        scope["meta"] = getattr(settings, "META_PIXEL_ID", "")
+    fingerprint = sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()[:24]
+    return f"{NOTICE_VERSION}.{fingerprint}"
 
 
 @dataclass(frozen=True)
