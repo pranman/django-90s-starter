@@ -11,7 +11,7 @@
       button.setAttribute("aria-pressed", String(button.dataset.colour === value));
     }
     if (persist) {
-      try { localStorage.setItem("dialup.theme", value); } catch { /* optional */ }
+      try { sessionStorage.setItem("dialup.theme", value); } catch { /* optional */ }
     }
   }
   theme(document.documentElement.dataset.theme || "day", false);

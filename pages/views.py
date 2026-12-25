@@ -1,4 +1,5 @@
 """Replaceable product views. Accounts and subscriptions live in their own apps."""
+
 from dataclasses import asdict
 
 from django.contrib import messages
@@ -26,10 +27,14 @@ def _picks(user):
 @login_required
 @require_safe
 def workspace(request):
-    return render(request, "workspace.html", {
-        "picks": _picks(request.user),
-        "is_pro": has_paid_access(request.user),
-    })
+    return render(
+        request,
+        "workspace.html",
+        {
+            "picks": _picks(request.user),
+            "is_pro": has_paid_access(request.user),
+        },
+    )
 
 
 @login_required
@@ -38,7 +43,9 @@ def save(request, key):
     if key not in PICKS:
         raise Http404
     _, created = SavedPick.objects.get_or_create(user=request.user, key=key)
-    messages.success(request, "Saved to your workspace." if created else "Already saved.")
+    messages.success(
+        request, "Saved to your workspace." if created else "Already saved."
+    )
     return redirect("workspace")
 
 
