@@ -1,5 +1,6 @@
 """Keep links and redirects inside the configured application."""
 
+import logging
 from urllib.parse import urlsplit
 
 from allauth.account.adapter import DefaultAccountAdapter
@@ -7,8 +8,20 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 
+from newsletter.mail import DeliveryError
+
+logger = logging.getLogger(__name__)
+
 
 class AccountAdapter(DefaultAccountAdapter):
+    def send_mail(self, template_prefix, email, context):
+        try:
+            super().send_mail(template_prefix, email, context)
+        except (DeliveryError, OSError):
+            # Keep the same response for existing and unknown addresses. A timeout
+            # can follow acceptance, so offer the standard rate-limited retry path.
+            logger.error("Account email delivery unconfirmed. Check the email provider.")
+
     def render_mail(self, template_prefix, email, context, headers=None):
         # Never put the incoming Host or its port in a verification/reset link.
         # Preserve allauth's paths, tokens and escaping.

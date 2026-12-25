@@ -3,12 +3,15 @@ import time
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
+import requests
 from allauth.account.models import EmailAddress
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
+
+from newsletter.mail import DeliveryError
 
 
 @override_settings(
@@ -72,6 +75,55 @@ class AccountTests(TestCase):
         self.assertEqual(get_user_model().objects.count(), 1)
         self.assertNotIn(SESSION_KEY, self.client.session)
         self.assertEqual(self.mail_path(), reverse("account_reset_password"))
+
+    @override_settings(
+        DEBUG=False, EMAIL_BACKEND="newsletter.mail.ResendBackend", RESEND_API_KEY="dummy-key",
+    )
+    @patch("newsletter.mail.requests.post")
+    def test_signup_timeout_keeps_verification_mandatory_and_allows_later_retry(self, post):
+        post.side_effect = requests.Timeout("sensitive provider details")
+        with self.assertLogs("accounts.adapter", level="ERROR") as logs:
+            response = self.signup()
+        self.assertRedirects(response, reverse("account_email_verification_sent"))
+        self.assertContains(self.client.get(response.url), "sign in again")
+        self.assertFalse(EmailAddress.objects.get().verified)
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertNotIn(self.email, str(logs.output))
+        self.assertNotIn("sensitive provider details", str(logs.output))
+        post.assert_called_once()
+        post.side_effect = None
+        post.return_value.status_code = 200
+        post.return_value.json.return_value = {"id": "test-id"}
+        with patch("time.time", return_value=time.time() + 181):
+            self.assertRedirects(self.login(), reverse("account_email_verification_sent"))
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("/accounts/confirm-email/", post.call_args.kwargs["json"]["text"])
+        self.assertNotIn(SESSION_KEY, self.client.session)
+
+    def test_failed_signup_and_reset_do_not_expose_account_status_or_provider_errors(self):
+        self.member()
+        error = DeliveryError("private provider response including " + self.email)
+        with (
+            self.settings(EMAIL_BACKEND="newsletter.mail.ResendBackend"),
+            patch("newsletter.mail.send_one", side_effect=error) as send,
+            self.assertLogs("accounts.adapter", level="ERROR") as logs,
+        ):
+            self.assertRedirects(self.signup(), reverse("account_email_verification_sent"))
+            for address in (self.email, "unknown@example.org"):
+                response = self.client.post(reverse("account_reset_password"), {"email": address})
+                self.assertRedirects(response, reverse("account_reset_password_done"))
+                page = self.client.get(response.url)
+                self.assertContains(page, "request another link")
+                self.assertNotContains(page, address)
+                self.assertNotContains(page, "private provider response")
+        self.assertEqual(send.call_count, 3)
+        self.assertNotIn(self.email, str(logs.output))
+        self.assertNotIn("private provider response", str(logs.output))
+        self.assertNotIn(SESSION_KEY, self.client.session)
+        self.assertEqual(get_user_model().objects.count(), 1)
+        retry = self.client.post(reverse("account_reset_password"), {"email": self.email})
+        self.assertRedirects(retry, reverse("account_reset_password_done"))
+        self.assertIn("/password/reset/key/", self.mail_path())
 
     def test_local_destination_preserved_and_external_ignored(self):
         self.member()
