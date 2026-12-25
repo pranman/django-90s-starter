@@ -1,0 +1,53 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{% block description %}A 90s-inspired Django starter with accounts, Stripe subscriptions and two example apps.{% endblock %}">
+  <title>{% block title %}{{ site_name }}{% endblock %}</title>
+  <link rel="icon" href="{% static 'art/floppy.svg' %}" type="image/svg+xml">
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'css/dialup.css' %}">
+  <script defer src="{% static 'js/dialup.js' %}"></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+<div id="dialup">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast">
+    <div class="shell mast-inner">
+      <a class="wordmark" href="{% url 'home' %}"><img src="{% static 'art/floppy.svg' %}" alt="" width="33" height="33">{{ site_name }}</a>
+      <nav aria-label="Main">
+        {% block navigation %}
+        {% if user.is_authenticated %}
+          <a href="{% url 'workspace' %}">Workspace</a>
+        {% else %}
+          <a href="{% url 'home' %}#playground">Playground</a>
+        {% endif %}
+        <a href="{% url 'billing:plans' %}">Plans</a>
+        {% if user.is_authenticated %}
+          <a class="button small" href="{% url 'accounts:profile' %}">Account</a>
+        {% else %}
+          <a class="button small" href="{% url 'accounts:login' %}">Sign in</a>
+        {% endif %}
+        {% endblock %}
+      </nav>
+      <button type="button" class="theme-toggle" data-mode aria-label="Night mode" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M10 2H6v2H4v3H2v10h2v3h3v2h10v-2h3v-3h2v-4h-3v2h-5v-2h-3v-3H9V5h1zm7 0v3h-3v2h3v3h2V7h3V5h-3V2z"/></svg>
+      </button>
+    </div>
+  </header>
+  <main id="main" class="shell" tabindex="-1">
+    {% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="shell foot">
+    <span>Made with <svg aria-label="love" role="img" width="16" height="14" viewBox="0 0 16 14"><path fill="#fb557f" stroke="currentColor" d="M3 1h3v2h4V1h3v2h2v5h-2v2h-2v2H9v1H7v-1H5v-2H3V8H1V3h2z"/></svg> and Django</span>
+    {% block footer_links %}<a href="https://github.com/pranman/django-90s-starter">GitHub ↗</a>
+    <a href="https://docs.djangoproject.com/en/5.2/">Django docs ↗</a>{% endblock %}
+  </footer>
+</div>
+{% block scripts %}{% endblock %}
+</body>
+</html>

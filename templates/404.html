@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Page not found{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">error 404</div>
+  <div class="body stack">
+    <h1>Page not found</h1>
+    <p>That page may have moved.</p>
+    <div><a class="button" href="{% url 'home' %}">Back home</a></div>
+  </div>
+</section>
+{% endblock %}

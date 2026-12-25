@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Access denied{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">error 403</div>
+  <div class="body stack">
+    <h1>Access denied</h1>
+    <p>You don’t have permission to open this page.</p>
+    <div><a class="button" href="{% url 'home' %}">Back home</a></div>
+  </div>
+</section>
+{% endblock %}

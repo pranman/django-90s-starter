@@ -1,0 +1,166 @@
+/* Dial-up. Change the palette once for every surface. */
+:root {
+  --ink: #211839; --paper: #fffbee; --wall: #c6b7fc; --dots: #563c873d;
+  --mint: #9bead4; --pink: #ff9dbb; --yellow: #ffe194; --line: #211839;
+  --quiet: #584f68; --field: #fff; --shadow: #211839; --strip: #f4eedc;
+  --on-colour: #211839; --focus: #5637d7; --error: #9c153d;
+  --mono: 'Courier New', monospace;
+  --display: Georgia, 'Times New Roman', serif;
+}
+:root[data-theme=peach] {
+  --wall: #ffcbac; --paper: #fff7e4; --pink: #ffa481; --mint: #bee993;
+  --yellow: #ffcbdb; --dots: #a232351f; --strip: #ffecd9;
+}
+:root[data-theme=night] {
+  color-scheme: dark;
+  --paper: #292440; --wall: #17142e; --dots: #ada3ff38; --ink: #fffbee;
+  --line: #c4b7f7; --shadow: #09061c; --field: #1a1631; --quiet: #d7ccea;
+  --strip: #35304b; --focus: #8aeace; --error: #ffb1cc;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, form, ul, fieldset { margin: 0; }
+body { background: var(--wall); }
+#dialup {
+  background: radial-gradient(var(--dots) 1px, transparent 1.3px) 0 0 / 13px 13px, var(--wall);
+  color: var(--ink); font: 16px/1.5 Arial, sans-serif; min-height: 100svh;
+  display: flex; flex-direction: column; overflow-wrap: anywhere; container-type: inline-size;
+}
+#dialup a { color: inherit; text-underline-offset: 3px; }
+#dialup :focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
+#dialup button, #dialup input, #dialup select, #dialup textarea { color: inherit; font: inherit; }
+#dialup button, #dialup select { cursor: pointer; }
+#dialup button:disabled { opacity: .65; cursor: not-allowed; }
+.skip { position: absolute; left: 12px; top: -120px; padding: 12px; background: var(--paper); z-index: 1; }
+.skip:focus { top: 12px; }
+.shell { width: min(100% - 44px, 1040px); margin-inline: auto; }
+.mast { border-bottom: 2px solid var(--line); background: var(--paper); }
+.mast-inner, .mast nav, .wordmark, .foot, .foot span, .statusbar, .mini-status, .row, .entry, .swatches {
+  display: flex; align-items: center; gap: 13px; flex-wrap: wrap;
+}
+.mast-inner { min-height: 74px; column-gap: 22px; padding-block: 12px; }
+#dialup .wordmark { font: bold 29px/1 var(--display); letter-spacing: -.05em; gap: 9px; text-decoration: none; margin-right: auto; }
+.mast nav { gap: clamp(14px, 3cqw, 32px); }
+.mast nav a { font-weight: 600; font-size: 15px; text-decoration: none; }
+.mast nav a:hover:not(.button) { text-decoration: underline; }
+.theme-toggle { display: grid; place-items: center; width: 40px; height: 40px; border: none; background: none; fill: currentColor; border-radius: 6px; }
+.theme-toggle:hover, .theme-toggle[aria-pressed=true] { background: var(--strip); }
+#dialup main { display: grid; gap: 27px; margin-block: 36px 28px; scroll-margin-top: 12px; }
+#dialup main > * { min-width: 0; }
+.foot { font: bold 13px/1.5 var(--mono); margin-top: auto; padding-block: 12px 28px; gap: 10px 21px; }
+.foot span { gap: 7px; margin-right: auto; }
+.window {
+  border: 2px solid var(--line); border-radius: 11px; background: var(--paper);
+  box-shadow: 5px 5px 0 var(--shadow); min-width: 0;
+}
+.compact { width: min(100%, 560px); margin-inline: auto; }
+.titlebar {
+  display: flex; align-items: center; gap: 10px; min-height: 45px;
+  background: var(--mint); color: var(--on-colour); border-bottom: 2px solid var(--line);
+  padding: 9px 16px; font: bold 16px/1.35 var(--mono); border-radius: 9px 9px 0 0;
+}
+.titlebar::after { content: ''; flex: 1; height: 10px; margin-left: 4px; background: repeating-linear-gradient(currentColor 0 2px, transparent 2px 4px); }
+.titlebar.pink { background: var(--pink); }
+.titlebar.yellow { background: var(--yellow); }
+.body { padding: clamp(20px, 3.1cqw, 32px); }
+.stack { display: grid; gap: 18px; align-content: start; grid-template-columns: minmax(0,1fr); }
+.grid-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 25px; scroll-margin-top: 18px; }
+.panel, .notice { padding: 18px; border: 2px solid var(--line); border-radius: 7px; background: var(--strip); }
+.notice.success { background: var(--mint); color: var(--on-colour); }
+#dialup h1, #dialup h2 { font: bold clamp(32px, 4cqw, 44px)/1.1 var(--display); letter-spacing: -.05em; }
+#dialup h2 { font-size: clamp(28px, 3.1cqw, 34px); }
+#dialup h3 { font: bold 18px/1.3 Arial, sans-serif; letter-spacing: -.02em; }
+#dialup .button, .switches button, .swatches button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  border: 2px solid var(--line); border-radius: 6px; min-height: 46px; background: var(--paper);
+  padding: 9px 18px; font: bold 15px/1.25 Arial, sans-serif; box-shadow: 3px 3px 0 var(--shadow);
+  text-align: center; text-decoration: none; transition: transform .12s, box-shadow .12s;
+}
+#dialup .button.primary, #dialup .button.danger { color: var(--on-colour); background: var(--pink); }
+#dialup .button.mint { color: var(--on-colour); background: var(--mint); }
+#dialup .button.small { padding: 7px 16px; min-height: 39px; font-size: 14px; }
+#dialup .button:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px var(--shadow); }
+#dialup .button:active { transform: translate(2px,2px); box-shadow: 1px 1px var(--shadow); }
+#dialup .text-link { background: none; border: none; padding: 4px 0; font: bold 14px/1.4 Arial, sans-serif; text-decoration: underline; text-underline-offset: 3px; }
+#dialup .entry { flex-wrap: nowrap; }
+#dialup .entry .button { flex: none; }
+#dialup :is(input:not([type=checkbox],[type=radio],[type=hidden]), select, textarea) {
+  background: var(--field); width: 100%; min-width: 0; min-height: 46px; padding: 9px 12px;
+  border: 2px solid var(--line); border-radius: 5px; font-size: 16px;
+}
+#dialup fieldset { min-width: 0; border: 1px solid var(--line); }
+#dialup label, #dialup .label, #dialup legend { display: block; font: bold 15px/1.4 var(--mono); margin-bottom: 6px; }
+#dialup label:has(+ input[type=checkbox]), #dialup label:has(input[type=radio]) { display: inline-block; }
+#dialup input:is([type=checkbox],[type=radio]) { width: 18px; height: 18px; accent-color: var(--focus); vertical-align: middle; }
+#dialup .helptext, .muted, .mini-status { font-size: 14px; color: var(--quiet); }
+#dialup .helptext { display: block; margin-top: 6px; }
+.helptext ul, .errorlist { padding-left: 18px; }
+.errorlist, .error { color: var(--error); font-weight: bold; }
+.errorlist { margin-block: 5px; font-size: 14px; }
+.hero { display: grid; grid-template-columns: 34% minmax(0,1fr); gap: 5%; align-items: center; padding: clamp(28px, 4.1cqw, 49px) 5%; }
+.computer { display: block; width: min(100%, 274px); height: auto; justify-self: center; }
+#dialup .hero h1 { font-size: clamp(44px, 7.35cqw, 78px); letter-spacing: -.065em; line-height: 1.06; }
+.hero p { font-size: clamp(16px, 1.8cqw, 19px); max-width: 49ch; margin: 15px 0 24px; line-height: 1.49; }
+.hero .row { gap: 16px; }
+.statusbar {
+  background: var(--strip); border-top: 2px solid var(--line); border-radius: 0 0 9px 9px;
+  font: bold 13px/1.5 var(--mono); padding: 8px 16px; justify-content: space-between;
+}
+.statusbar i { display: inline-block; width: 11px; height: 11px; border: 1.5px solid; background: #52df9a; border-radius: 50%; margin-right: 2px; vertical-align: -1px; }
+.signal { letter-spacing: 1px; font-size: 11px; }
+.switches, .swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+#dialup .switches button, #dialup .swatches button { min-height: 39px; font: bold 14px/1.3 Arial, sans-serif; padding: 7px 13px; box-shadow: none; }
+#dialup .switches button[aria-pressed=true] { color: var(--paper); background: var(--ink); }
+#dialup .swatches button { flex: auto; padding-inline: 8px; }
+.swatches button::before { content: ''; background: #c6b7fc; width: 14px; height: 14px; border: 1px solid #211839; border-radius: 50%; }
+.swatches [data-colour=peach]::before { background: #ffb087; }
+.swatches [data-colour=night]::before { background: #413959; }
+#dialup .swatches button[aria-pressed=true] { box-shadow: 2px 2px 0 var(--line); background: var(--strip); }
+.pick + .pick { margin-top: 16px; }
+.summary { display: flex; align-items: center; gap: 18px; min-height: 92px; margin-bottom: 18px; }
+.summary img { object-fit: contain; flex: none; }
+.summary p { font-size: 15px; line-height: 1.43; margin-top: 5px; }
+.pick .row { gap: 20px; }
+.mini-status { justify-content: space-between; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; }
+@container (max-width: 790px) {
+  .grid-two { grid-template-columns: minmax(0,1fr); }
+  .hero { padding-inline: 4%; gap: 4%; grid-template-columns: 30% minmax(0,1fr); }
+  .hero .row { gap: 12px; }
+  #dialup .hero .button { padding-inline: 12px; font-size: 14px; }
+  .mast-inner { gap: 12px; }
+}
+@container (max-width: 645px) {
+  .shell { width: calc(100% - 34px); }
+  #dialup main { margin-block: 21px; gap: 22px; }
+  .mast-inner { min-height: 0; gap: 8px; }
+  .mast nav { width: 100%; order: 2; justify-content: space-between; }
+  .mast nav a { display: inline-flex; align-items: center; min-height: 40px; }
+  #dialup .wordmark { font-size: 26px; }
+  .hero { grid-template-columns: minmax(0,1fr); gap: 12px; padding: 21px 6% 27px; text-align: center; }
+  .computer { width: min(47%, 166px); }
+  #dialup .hero h1 { font-size: clamp(34px, 10.3cqw, 58px); }
+  .hero p { margin: 12px auto 19px; }
+  .hero .row { justify-content: center; }
+  .statusbar, .foot { font-size: 12px; gap: 8px; }
+  .statusbar { padding: 8px 11px; }
+  .foot { column-gap: 15px; }
+  .titlebar { font-size: 15px; padding-inline: 13px; }
+  .foot > span { width: 100%; }
+  .summary { gap: 13px; }
+  .summary img { width: 50px; }
+}
+@container (max-width: 448px) {
+  .hero .row { display: grid; }
+  .statusbar .signal { display: none; }
+  #dialup .swatches button { font-size: 13px; gap: 4px; padding-inline: 5px; }
+  .swatches button::before { width: 10px; height: 10px; }
+  .entry .button { padding-inline: 12px; }
+}
+@media (pointer: coarse) {
+  #dialup :is(button, .button.small, nav a, .foot a, .text-link) { min-height: 44px; }
+  #dialup .foot a { display: inline-flex; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dialup .button { transition: none; }
+}

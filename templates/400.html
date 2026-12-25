@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Invalid request{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">error 400</div>
+  <div class="body stack">
+    <h1>Invalid request</h1>
+    <p>Check the address and try again.</p>
+    <div><a class="button" href="{% url 'home' %}">Back home</a></div>
+  </div>
+</section>
+{% endblock %}

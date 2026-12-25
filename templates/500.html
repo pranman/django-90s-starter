@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Something went wrong{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar pink">error 500</div>
+  <div class="body stack">
+    <h1>Something went wrong</h1>
+    <p>We couldn’t complete your request. Please try again later.</p>
+    <div><a class="button" href="{% url 'home' %}">Back home</a></div>
+  </div>
+</section>
+{% endblock %}

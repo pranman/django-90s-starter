@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ site_name }} · A retro Django starter for paid apps{% endblock %}
+{% block content %}
+<section class="window welcome" aria-labelledby="greeting">
+  <div class="titlebar">
+    <img src="{% static 'art/floppy.svg' %}" alt="" width="22" height="22"> welcome.exe
+  </div>
+  <div class="hero">
+    <img class="computer" src="{% static 'art/computer.svg' %}" width="260" height="240" fetchpriority="high" alt="Smiling pixel computer">
+    <div>
+      <h1 id="greeting">Hello, <span data-name>maker</span>!</h1>
+      <p>Build a paid app with Django and a little 90s charm. Start with accounts, subscriptions and a desktop you can make your own.</p>
+      <div class="row">
+        {% if user.is_authenticated %}
+          <a class="button primary" href="{% url 'workspace' %}">My workspace →</a>
+        {% else %}
+          <a class="button primary" href="{% url 'accounts:signup' %}">Create account →</a>
+        {% endif %}
+        <a class="button" href="#playground">Try the playground ↓</a>
+      </div>
+    </div>
+  </div>
+  <div class="statusbar"><span><i></i> Ready</span><span>Django 5.2 LTS <b>·</b> 56K <span class="signal" aria-hidden="true">▂▄▆█</span></span></div>
+</section>
+
+<div class="grid-two" id="playground">
+  <section class="window" aria-label="Example apps">
+    <div class="titlebar yellow">
+      <svg viewBox="0 0 24 22" width="24" height="22" aria-hidden="true" stroke="#211839" stroke-width="2" stroke-linejoin="round"><path fill="#ffab58" d="M1 3h8l3 3h9v13H1z"/><path fill="#fff3ac" d="M1 19l3-10h19l-3 10z"/></svg>
+      examples/
+    </div>
+    <div class="body stack">
+      <h2>Pick an app</h2>
+      <div class="switches" role="group" aria-label="Example app" hidden data-switches>
+        {% for app in collections %}
+          <button type="button" data-show="{{ app.slug }}" aria-controls="{{ app.slug }}" aria-pressed="{{ forloop.first|yesno:'true,false' }}">{{ app.name }}</button>
+        {% endfor %}
+      </div>
+      {% for app in collections %}
+        <div data-collection id="{{ app.slug }}">
+          {% for pick in app.picks %}
+            <article class="pick" data-pick>
+              <div class="summary">
+                <img src="{% static app.icon %}" alt="" width="62" height="55">
+                <div><h3>{{ pick.title }}</h3><p>{{ pick.detail }}</p></div>
+              </div>
+              <div class="row">
+                <button type="button" class="button small" data-next hidden>Shuffle ↻</button>
+                {% if user.is_authenticated %}
+                  <form method="post" action="{% url 'save' pick.key %}">{% csrf_token %}<button class="button small mint">Save pick</button></form>
+                {% else %}
+                  <a href="{% url 'accounts:login' %}" class="text-link">Sign in to save</a>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+  <section class="window" aria-label="Playground">
+    <div class="titlebar pink">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" stroke="#211839" stroke-width="2" stroke-linejoin="round"><path fill="#fffbee" d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z"/></svg>
+      playground.exe
+    </div>
+    <div class="body stack">
+      <h2>Make it yours</h2>
+      <noscript>Enable JavaScript for the local preview.</noscript>
+      <div class="stack" data-play hidden>
+        <div>
+          <label for="name">Screen name</label>
+          <div class="entry"><input id="name" maxlength="24" value="maker" autocomplete="off" spellcheck="false"><button type="button" class="button primary" data-apply>Try it ↵</button></div>
+        </div>
+        <div>
+          <span class="label" id="colour">Colour theme</span>
+          <div class="swatches" role="group" aria-labelledby="colour">
+            <button type="button" data-colour="day">Dial-up</button>
+            <button type="button" data-colour="peach">Peach</button>
+            <button type="button" data-colour="night">Night</button>
+          </div>
+        </div>
+        <div class="mini-status"><span role="status" data-result>Local preview only</span><button type="button" class="text-link" data-reset>Reset</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

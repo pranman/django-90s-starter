@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Workspace · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window">
+  <div class="titlebar">workspace/</div>
+  <div class="body stack">
+    <h1>Your picks</h1>
+    {% for pick in picks %}
+      <article class="panel stack">
+        <h2>{{ pick.title }}</h2><p>{{ pick.detail }}</p>
+        <form method="post" action="{% url 'remove' pick.key %}">{% csrf_token %}<button class="button small">Remove<span class="visually-hidden"> {{ pick.title }}</span></button></form>
+      </article>
+    {% empty %}<p>You haven’t saved any picks yet. Explore the example apps to find a trip or an album.</p>{% endfor %}
+    <div class="row">
+      <a class="button primary" href="{% url 'home' %}#playground">Explore apps</a>
+      {% if is_pro %}<a class="button" href="{% url 'pro' %}">Export picks</a>
+      {% else %}<a class="text-link" href="{% url 'billing:plans' %}">Unlock exports with Pro</a>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
