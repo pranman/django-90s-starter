@@ -1,0 +1,28 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div id="content-main">
+  <p><a href="{% url 'admin:newsletter_campaign_change' campaign.pk %}">Return to draft</a></p>
+  <fieldset class="module aligned">
+    <h2>{{ campaign.subject }}</h2>
+    <div class="form-row">From {{ sender }} · {{ count }} confirmed subscriber{{ count|pluralize }}</div>
+    <div class="form-row">{{ campaign.body|linebreaksbr }}</div>
+    <div class="form-row">{{ footer }}<br>Unsubscribe · individual link on {{ origin }}</div>
+  </fieldset>
+  {% if not enabled %}
+    <p>Sending is disabled. Your draft is saved.</p>
+  {% elif not count %}
+    <p>No confirmed subscribers yet.</p>
+  {% else %}
+    <p>{% if preview_only %}Local preview only. No email will leave this machine.{% else %}Live delivery through Resend. Each recipient receives a separate email.{% endif %}</p>
+    <p>Approval locks this draft. The worker will skip anyone who subsequently opts out.</p>
+    <form method="post">
+      {% csrf_token %}
+      <input type="hidden" name="token" value="{{ review_token }}">
+      <p><label><input type="checkbox" name="approve" value="yes" required> I approve this version for all {{ count }} confirmed subscriber{{ count|pluralize }}.</label></p>
+      <div class="submit-row">
+        <input type="submit" class="default" value="{% if preview_only %}Queue local preview{% else %}Queue newsletter{% endif %}">
+      </div>
+    </form>
+  {% endif %}
+</div>
+{% endblock %}
