@@ -95,9 +95,12 @@ def checkout(sender, request, account, **kwargs):
 
 
 @receiver(invoice_paid, sender=InvoicePaid)
-def purchased(sender, invoice, **kwargs):
+def purchased(sender, invoice, checkout_key=None, **kwargs):
     # This signal already runs inside the billing receipt transaction.
-    if not consent.advertising_enabled() or not invoice.live or invoice.amount_minor <= 0:
+    if (
+        checkout_key is None or not consent.advertising_enabled()
+        or not invoice.live or invoice.amount_minor <= 0
+    ):
         return
     if not invoice.initial and not settings.TRACK_SUBSCRIPTION_RENEWALS:
         return
@@ -106,7 +109,7 @@ def purchased(sender, invoice, **kwargs):
     key = BillingAccount.objects.filter(
         user_id=invoice.user_id, live=True, subscription_id=invoice.subscription_id,
     ).values_list("checkout_key", flat=True).first()
-    if not key:
+    if not key or key != checkout_key:
         return
     source = Attribution.objects.filter(
         checkout_key=key, consent__user_id=invoice.user_id, checkout_at__isnull=False,

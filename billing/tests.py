@@ -118,6 +118,9 @@ class BillingTests(TestCase):
         params = sessions.create.call_args.args[0]
         self.assertEqual(params["customer"], "cus_a")
         self.assertEqual(params["mode"], "subscription")
+        self.assertEqual(params["subscription_data"], {
+            "metadata": {"billing_checkout_ref": account.checkout_key.hex},
+        })
         self.assertEqual(params["line_items"], [{"price": "price_test", "quantity": 1}])
         self.assertEqual(params["success_url"], "https://app.example.test/billing/success/")
         self.assertEqual(params["cancel_url"], "https://app.example.test/billing/")
@@ -326,6 +329,7 @@ class BillingTests(TestCase):
                 self.assertEqual(self.send("invoice.payment_succeeded", event, obj=self.invoice()).status_code, 200)
             signal.assert_called_once()
             invoice = signal.call_args.kwargs["invoice"]
+            self.assertIsNone(signal.call_args.kwargs["checkout_key"])
             self.assertTrue(invoice.initial)
             self.assertEqual(invoice.user_id, self.user.pk)
             self.assertEqual((invoice.amount_minor, invoice.currency), (975, "GBP"))

@@ -7,6 +7,7 @@ from unittest.mock import Mock, patch
 from urllib.parse import urlsplit
 
 import requests
+import stripe
 from allauth.account.models import EmailAddress
 from allauth.account.signals import email_confirmed
 from django.contrib.auth import get_user_model
@@ -18,6 +19,7 @@ from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from billing.access import has_paid_access
 from billing.models import BillingAccount, InvoicePaid
 from billing.signals import checkout_ready, invoice_paid
 from privacy import services as consent
@@ -96,7 +98,7 @@ class ConversionTests(TestCase):
             "initial": True, "amount_minor": 2997, "currency": "GBP",
         }
         invoice = InvoicePaid.objects.create(**{**params, **fields})
-        invoice_paid.send(sender=InvoicePaid, invoice=invoice)
+        invoice_paid.send(sender=InvoicePaid, invoice=invoice, checkout_key=account.checkout_key)
         return invoice
 
     @staticmethod
@@ -158,7 +160,7 @@ class ConversionTests(TestCase):
     def test_invoice_uses_actual_revenue_and_currency_and_ignores_replays(self):
         account = self.checkout()
         payment = self.payment(account)
-        invoice_paid.send(sender=InvoicePaid, invoice=payment)
+        invoice_paid.send(sender=InvoicePaid, invoice=payment, checkout_key=account.checkout_key)
         self.payment(account, invoice_id="in_next", initial=False)
         self.assertEqual(Conversion.objects.count(), 2)
         google = Conversion.objects.get(provider="google", kind="purchase").payload
@@ -176,6 +178,65 @@ class ConversionTests(TestCase):
         self.payment(self.checkout(live=False))
         self.assertFalse(Conversion.objects.exists())
         self.assertFalse(Attribution.objects.exists())
+
+    @override_settings(
+        STRIPE_LIVE_MODE=True, STRIPE_SECRET_KEY="sk_live_example",
+        STRIPE_WEBHOOK_SECRET="whsec_example", STRIPE_PRICES={"GBP": "price_pro"},
+        TRACK_SUBSCRIPTION_RENEWALS=True,
+    )
+    @patch("billing.services.stripe_api")
+    def test_only_matching_checkout_invoice_metadata_permits_attribution(self, api):
+        account = self.checkout()
+        account.customer_id = "cus_example"
+        account.save()
+        now = int(timezone.now().timestamp())
+        api.return_value.subscriptions.list.return_value.to_dict.return_value = {
+            "has_more": False,
+            "data": [{
+                "id": account.subscription_id, "customer": account.customer_id, "livemode": True,
+                "status": "active", "currency": "gbp", "latest_invoice": {"status": "paid"},
+                "items": {"data": [{
+                    "price": {"id": "price_pro"}, "current_period_end": now + 3600,
+                }]},
+            }],
+        }
+
+        def webhook(number, metadata, reason="subscription_create"):
+            payload = json.dumps({
+                "id": f"evt_{number}", "object": "event", "livemode": True,
+                "type": "invoice.payment_succeeded", "data": {"object": {
+                    "id": f"in_{number}", "object": "invoice", "livemode": True,
+                    "customer": account.customer_id, "currency": "gbp", "amount_paid": 2997,
+                    "status": "paid", "billing_reason": reason,
+                    "parent": {"subscription_details": {
+                        "subscription": account.subscription_id, "metadata": metadata,
+                    }},
+                    "lines": {"has_more": False, "data": [
+                        {"pricing": {"price_details": {"price": "price_pro"}}},
+                    ]},
+                    "status_transitions": {"paid_at": now},
+                }},
+            })
+            signature = stripe.WebhookSignature.generate_signature_header(payload, "whsec_example")
+            response = self.client.post(
+                reverse("billing:webhook"), payload, content_type="application/json",
+                HTTP_STRIPE_SIGNATURE=signature,
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(has_paid_access(account.user))
+            self.assertTrue(InvoicePaid.objects.filter(invoice_id=f"in_{number}").exists())
+
+        webhook(1, None)
+        webhook(2, {"billing_checkout_ref": "0" * 32})
+        self.assertFalse(Conversion.objects.exists())
+        matching = {"billing_checkout_ref": account.checkout_key.hex}
+        webhook(3, matching)
+        self.assertEqual(Conversion.objects.filter(kind="purchase").count(), 2)
+        webhook(4, {}, "subscription_cycle")
+        self.assertFalse(Conversion.objects.filter(kind="renewal").exists())
+        webhook(5, matching, "subscription_cycle")
+        self.assertEqual(Conversion.objects.filter(kind="renewal").count(), 2)
+        self.http.assert_not_called()
 
     def test_ignores_unrelated_invoices_zero_old_and_unverified_payments(self):
         account = self.checkout()

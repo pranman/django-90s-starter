@@ -40,7 +40,9 @@ Stripe customer IDs are bound to a verified user and mode before Checkout. A che
 
 The webhook verifies the raw request signature and mode, deduplicates event IDs and reads the customer's **current** subscriptions to handle reordered events. It grants access only for a single active matching price and currency with a paid latest invoice, until the earlier of period end or cancellation. An immediate cancellation, overdue payment, paused collection, conflicting subscriptions or failed webhook refresh suspends access. Refunds and disputes require an explicit business policy. Cancel the subscription in Stripe to revoke access immediately.
 
-For positive, settled first and renewal invoices with a single matching price, `invoice.payment_succeeded` records the actual paid amount in minor units. The `billing.signals.invoice_paid` signal receives `sender=InvoicePaid, invoice=instance` inside the receipt transaction once per invoice. Receivers should enqueue permitted work there and perform network calls elsewhere.
+For positive, settled first and renewal invoices with a single matching price, `invoice.payment_succeeded` records the actual paid amount in minor units. The `billing.signals.invoice_paid` signal receives `sender=InvoicePaid, invoice=instance, checkout_key=uuid_or_none` inside the receipt transaction once per invoice. Receivers should enqueue permitted work there and perform network calls elsewhere.
+
+Checkout sets a random per-session reference in `subscription_data.metadata.billing_checkout_ref`. [Stripe copies subscription metadata to each invoice](https://docs.stripe.com/metadata). The signal includes the local Checkout UUID only if the invoice snapshot matches the current reference. Legacy or externally created subscriptions without this marker retain normal access and payment recording. They cannot use a separate Checkout's advertising consent. Leave this field intact and avoid copying subscription metadata when creating a different subscription.
 
 ## Operations
 

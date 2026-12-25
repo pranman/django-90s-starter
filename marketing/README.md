@@ -10,6 +10,8 @@ Measurement is optional and off by default. This app uses a database queue and s
 
 The purchase value is the actual [Stripe amount paid](https://docs.stripe.com/currencies) in major units and the invoice currency. Test-mode, unpaid and zero-value invoices never generate ad events. Upgrades, refunds, chargebacks, free trials and externally created subscriptions need separate policies. Review [Stripe configuration](../billing/README.md) before enabling payments.
 
+Each initial or renewal invoice must carry the reference from the exact consenting Checkout. A matching customer and price alone cannot trigger advertising. Missing, stale or mismatched references leave subscription access and invoice recording unchanged. The worker never sends this Checkout reference to an ad provider.
+
 ## Configure a provider
 
 Keep the flags in [the environment example](../.env.example) off while developing. Before enabling advertising, review notices, consent wording, provider terms, account permissions, retention and deletion procedures for your service and markets. Configure an HTTPS `DJANGO_SITE_URL` and a separate database per environment. Use a secret manager for credential values.

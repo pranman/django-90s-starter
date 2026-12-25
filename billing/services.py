@@ -264,6 +264,9 @@ def _checkout(account, user, currency):
         {
             "mode": "subscription",
             "customer": account.customer_id,
+            # Stripe snapshots this opaque reference onto subscription invoices.
+            # It identifies this Checkout, never a user or an advertising grant.
+            "subscription_data": {"metadata": {"billing_checkout_ref": account.checkout_key.hex}},
             "line_items": [{"price": price_id, "quantity": 1}],
             "currency": currency.lower(),
             "adaptive_pricing": {"enabled": False},

@@ -40,4 +40,14 @@ def record_payment(account, invoice):
         },
     )
     if created:
-        invoice_paid.send(sender=InvoicePaid, invoice=payment)
+        # An unrelated or older subscription may have the same customer and
+        # price. Keep its paid receipt but never borrow a recent Checkout grant.
+        metadata = details.get("metadata")
+        matches = (
+            isinstance(metadata, dict)
+            and metadata.get("billing_checkout_ref") == account.checkout_key.hex
+        )
+        invoice_paid.send(
+            sender=InvoicePaid, invoice=payment,
+            checkout_key=account.checkout_key if matches else None,
+        )
