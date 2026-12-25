@@ -55,7 +55,8 @@ jobs:
       - name: Prepare disposable browser checks
         run: |
           python bootstrap.py
-          .venv/bin/python -m pip install playwright==1.66.1
+          .venv/bin/python -m pip install playwright==1.66.1 ruff==0.17.8
+          .venv/bin/ruff check .
           .venv/bin/python -m playwright install --with-deps chromium firefox webkit
           curl -fsSL https://registry.npmjs.org/axe-core/-/axe-core-4.14.0.tgz | tar xOz package/axe.min.js > "$RUNNER_TEMP/axe.min.js"
           echo "20c09fe157a8a34a30e241aaa1fcdade657734f08ab379ecfbeb7d45cc46e878  $RUNNER_TEMP/axe.min.js" | sha256sum -c -

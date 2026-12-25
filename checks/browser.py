@@ -33,11 +33,11 @@ class BrowserTests(StaticLiveServerTestCase):
                             page.set_default_timeout(5000)
                             errors = []
                             page.on(
-                                "pageerror", lambda error: errors.append(str(error))
+                                "pageerror", lambda error, errors=errors: errors.append(str(error))
                             )
                             page.on(
                                 "response",
-                                lambda r: (
+                                lambda r, errors=errors: (
                                     errors.append(f"{r.status} {r.url}")
                                     if r.status >= 400
                                     else None
@@ -45,7 +45,7 @@ class BrowserTests(StaticLiveServerTestCase):
                             )
                             page.on(
                                 "request",
-                                lambda req: (
+                                lambda req, errors=errors: (
                                     errors.append("external request")
                                     if not req.url.startswith(
                                         self.live_server_url + "/"
