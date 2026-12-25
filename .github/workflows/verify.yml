@@ -1,0 +1,84 @@
+name: Verify starter
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-24.04, python: '3.12'}
+          - {os: windows-2025, python: '3.13'}
+          - {os: macos-15, python: '3.14'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bootstrap, repeat, and verify
+        shell: bash
+        run: |
+          python bootstrap.py
+          python bootstrap.py
+          py=.venv/bin/python
+          if [[ "$RUNNER_OS" == Windows ]]; then py=.venv/Scripts/python.exe; fi
+          "$py" -m pip check
+          "$py" manage.py makemigrations --check --dry-run
+          "$py" manage.py test
+          "$py" manage.py collectstatic --noinput --verbosity 0
+
+  services:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: starter
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres -d starter"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DJANGO_DATABASE_URL: postgresql://postgres:test-only@127.0.0.1:5432/starter?sslmode=disable
+      DJANGO_CACHE_URL: redis://127.0.0.1:6379/0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Test against PostgreSQL and Redis
+        run: |
+          python bootstrap.py
+          .venv/bin/python manage.py test
+      - name: Verify production policy with non-routable examples
+        env:
+          DJANGO_DEBUG: 'false'
+          DJANGO_ALLOWED_HOSTS: app.example.org
+          DJANGO_SITE_URL: https://app.example.org
+          DJANGO_DEFAULT_FROM_EMAIL: notices@example.org
+          DJANGO_EMAIL_HOST: smtp.example.org
+          DJANGO_SECURE_HSTS_SECONDS: '31536000'
+          DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS: 'true'
+          DJANGO_SECURE_HSTS_PRELOAD: 'true'
+        run: .venv/bin/python manage.py check --deploy --fail-level WARNING

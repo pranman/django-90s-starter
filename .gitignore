@@ -1,0 +1,24 @@
+# Private settings and generated local data
+.env
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite3-*
+/media/
+/staticfiles/
+*.log
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
