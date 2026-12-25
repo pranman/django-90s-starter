@@ -100,8 +100,14 @@ def unsubscribe(consent_id):
 
 @transaction.atomic
 def suppress(email, reason):
-    subscriber, _ = Subscriber.objects.select_for_update().get_or_create(
-        fingerprint=fingerprint(email)
-    )
-    status = Subscriber.Status.ERASED if reason == "erasure" else Subscriber.Status.BLOCKED
-    _stop(subscriber, status, reason)
+    recipients = Subscriber.objects.select_for_update()
+    key = fingerprint(email)
+    if reason == "erasure":
+        # Account deletion must not create a marketing record for a non-subscriber.
+        subscriber = recipients.filter(fingerprint=key).first()
+        if subscriber:
+            _stop(subscriber, Subscriber.Status.ERASED, reason)
+        return
+    # Provider complaints and bounces also prevent future signup requests.
+    subscriber, _ = recipients.get_or_create(fingerprint=key)
+    _stop(subscriber, Subscriber.Status.BLOCKED, reason)

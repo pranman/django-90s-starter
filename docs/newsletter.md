@@ -81,8 +81,9 @@ Unsubscribe requests and signed provider events remain available.
 
 ## Erasure and retention
 
-The erasure service suppresses verified addresses before removing their
-account. Local opt-out, bounce, complaint and erasure remove the plaintext
+The erasure service suppresses existing subscriptions for verified addresses
+before removing their account. It creates no new records for non-subscribers.
+Local opt-out, bounce, complaint and erasure remove the plaintext
 newsletter address. A keyed fingerprint, status, timestamps and pseudonymous
 delivery history remain to prevent repeat mail and support reconciliation.
 Treat these records as sensitive. Limit admin access, review retention and

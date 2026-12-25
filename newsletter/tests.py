@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 import requests
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.core import mail
 from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
@@ -112,12 +113,24 @@ class SignupTests(TestCase):
         EmailAddress.objects.create(user=user, email=RECIPIENT, verified=True)
         EmailAddress.objects.create(user=user, email="unverified@example.org", verified=False)
         consent.request_confirmation(RECIPIENT)
+        other = consent.prepare_subscription("unverified@example.org")
         erase_for_user(user)
         erase_for_user(user)
-        sub = Subscriber.objects.get()
+        sub = Subscriber.objects.get(fingerprint=consent.fingerprint(RECIPIENT))
         self.assertEqual((sub.status, sub.email), (Subscriber.Status.ERASED, ""))
         self.assertIsNone(consent.prepare_subscription(RECIPIENT))
-        self.assertIsNotNone(consent.prepare_subscription("unverified@example.org"))
+        other.refresh_from_db()
+        self.assertEqual(other.email, "unverified@example.org")
+        self.assertEqual(other.status, Subscriber.Status.PENDING)
+
+    def test_erasing_a_non_subscriber_does_not_store_a_new_fingerprint(self):
+        user = get_user_model().objects.create_user("reader", email=RECIPIENT)
+        EmailAddress.objects.create(user=user, email=RECIPIENT, verified=True)
+        erase_for_user(user)
+        erase_for_user(user)
+        self.assertFalse(Subscriber.objects.exists())
+        self.assertIsNotNone(consent.prepare_subscription(RECIPIENT))
+        self.assertFalse(mail.outbox)
 
 
 @override_settings(**LOCAL)
@@ -131,6 +144,44 @@ class CampaignTests(TestCase):
     def queue(self):
         token = campaigns.review(self.draft, self.staff)["review_token"]
         return campaigns.approve(self.draft.pk, self.staff, token)
+
+    def test_staff_draft_through_review_and_local_worker_with_csrf(self):
+        editor = get_user_model().objects.create_user("author", is_staff=True)
+        editor.user_permissions.add(*Permission.objects.filter(
+            content_type__app_label="newsletter",
+            codename__in=["add_campaign", "change_campaign", "view_campaign", "send_campaign"],
+        ))
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(editor)
+        add = reverse("admin:newsletter_campaign_add")
+        form = client.get(add)
+        self.assertContains(form, "Save a draft")
+        response = client.post(add, {
+            "subject": "A new issue", "body": "Welcome!\n<b>Plain text</b>",
+            "_continue": "1", "csrfmiddlewaretoken": str(form.context["csrf_token"]),
+        }, follow=True)
+        draft = Campaign.objects.get(subject="A new issue")
+        url = reverse("admin:newsletter_campaign_review", args=[draft.pk])
+        self.assertContains(response, f'href="{url}"')
+        self.assertFalse(Delivery.objects.exists())
+        preview = client.get(url)
+        self.assertContains(preview, "Queue local preview")
+        self.assertContains(preview, "&lt;b&gt;Plain text&lt;/b&gt;")
+        self.assertNotContains(preview, RECIPIENT)
+        data = {"approve": "yes", "token": preview.context["review_token"]}
+        self.assertEqual(client.post(url, data).status_code, 403)
+        self.assertFalse(Delivery.objects.exists())
+        data["csrfmiddlewaretoken"] = str(preview.context["csrf_token"])
+        queued = client.post(url, data, follow=True)
+        self.assertContains(queued, "Queued (1)")
+        self.assertNotContains(queued, "Review saved draft")
+        self.assertEqual(Delivery.objects.get().campaign.queued_by, editor)
+        self.assertFalse(mail.outbox)
+        call_command("deliver_newsletters", stdout=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, [RECIPIENT])
+        self.assertIn(draft.body, mail.outbox[0].body)
+        self.assertEqual(Delivery.objects.get().status, Delivery.Status.PREVIEW)
 
     def test_review_requires_explicit_approval_and_freezes_selection(self):
         consent.prepare_subscription("pending@example.org")
