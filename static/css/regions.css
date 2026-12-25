@@ -1,0 +1,33 @@
+/* Keep both ISO codes visible even on systems without colour emoji fonts. */
+.region-selector {
+  display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px;
+  min-height: 38px; border: 2px solid var(--line); border-radius: 6px;
+  background: var(--strip); font: bold 14px/1.2 var(--mono);
+  text-decoration: none; white-space: nowrap;
+}
+.region-selector:hover { background: var(--field); }
+.region-selector::after {
+  content: ""; border: 5px solid transparent; border-bottom: 0;
+  border-top-color: currentColor;
+}
+.region-flag { display: block; outline: 1px solid var(--line); }
+.region-emoji { font: 21px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif; }
+@container (max-width: 744px) {
+  .mast nav { width: 100%; order: 2; justify-content: space-between; }
+}
+@container (max-width: 424px) {
+  .mast-inner { column-gap: 6px; }
+  /* Share the second line with the theme button on small phones. */
+  .mast nav { order: 0; flex: 1 1 75%; width: auto; gap: 10px; }
+  #dialup .wordmark { font-size: 22px; gap: 6px; }
+  .wordmark img { width: 27px; height: auto; }
+  .region-selector { font-size: 13px; gap: 6px; padding-inline: 7px; }
+}
+@container (max-width: 350px) {
+  .region-selector { font-size: 12px; gap: 5px; padding-inline: 5px; }
+  .region-flag { width: 21px; height: 14px; }
+  .region-emoji { font-size: 17px; }
+}
+@media (pointer: coarse) {
+  .region-selector { min-height: 44px; }
+}

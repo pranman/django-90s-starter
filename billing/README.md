@@ -24,7 +24,7 @@ The free workflow runs without credentials. Pro uses one recurring subscription 
    ```
 
 4. Restart Django. Verify a new account, pick a currency and choose **Plans → Continue to Stripe**. Complete Checkout with a [Stripe test card](https://docs.stripe.com/testing), then check access at `/app/pro/`. Test cancellation, renewal, failed renewal and recovery. Synthetic CLI fixtures for unrelated customers are ignored. Automated tests use signed local fixtures and a mocked Stripe client.
-5. Switch currency in the footer and confirm an existing subscription keeps its original currency. The region setting is a session preference and does not establish tax residence. Checkout collects a billing address. Configure applicable Stripe tax and legal settings before offering a paid plan.
+5. Open the flag at the top of the page and switch currency. Confirm that an existing subscription keeps its original currency. The flag represents the country preference. The billing currency is a separate selection. Checkout collects a billing address. Configure applicable Stripe tax and legal settings before offering a paid plan.
 
 ## What grants access
 

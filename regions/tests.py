@@ -1,9 +1,40 @@
+import pycountry
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 
 
 @override_settings(DEFAULT_COUNTRY="GB", DEFAULT_CURRENCY="GBP", STRIPE_PRICES={})
 class RegionTests(TestCase):
+    def test_header_exposes_an_accessible_selector_before_navigation(self):
+        with self.assertNumQueries(0):
+            response = self.client.get(reverse("home"))
+        self.assertContains(response, 'class="region-selector"', count=1)
+        self.assertContains(response, 'class="region-flag" aria-hidden="true"')
+        self.assertContains(response, "Country &amp; currency · GB / GBP · United Kingdom, Pound Sterling")
+        self.assertContains(response, '<span>GB / GBP</span>')
+        self.assertContains(response, f'href="{reverse("regions:select")}?back=home"')
+        header = response.content.decode().split("</header>")[0]
+        self.assertLess(header.index('class="region-selector"'), header.index("<nav"))
+
+    def test_country_and_currency_are_independent_even_without_emoji_support(self):
+        self.client.post(reverse("regions:select"), {"country": "NZ", "currency": "EUR"})
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "🇳🇿")
+        self.assertContains(response, "<span>NZ / EUR</span>")
+        self.assertContains(response, "Country &amp; currency · NZ / EUR · New Zealand, Euro")
+        self.assertNotContains(response, "🇪🇺")
+        self.client.post(reverse("regions:select"), {"country": "FR", "currency": "USD"})
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, 'class="region-flag"')
+        self.assertContains(response, "<span>FR / USD</span>")
+
+    def test_country_picker_supports_native_type_ahead_and_every_country(self):
+        response = self.client.get(reverse("regions:select"))
+        choices = dict(response.context["form"].fields["country"].choices)
+        self.assertEqual(len(choices), len(pycountry.countries))
+        self.assertEqual(choices["FR"], "France 🇫🇷")
+        self.assertEqual(choices["GB"], "United Kingdom 🇬🇧")
+
     def test_session_bound_region_preferences(self):
         url = reverse("regions:select")
         original = self.client.get(url)

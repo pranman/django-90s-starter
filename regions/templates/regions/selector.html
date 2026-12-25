@@ -1,1 +1,6 @@
-<a href="{% url 'regions:select' %}?back={{ request.resolver_match.view_name|urlencode }}">Country &amp; currency · {{ region_country }} / {{ region_currency }}</a>
+<a class="region-selector" href="{% url 'regions:select' %}?back={{ request.resolver_match.view_name|urlencode }}"
+   aria-label="Country &amp; currency · {{ region_country }} / {{ region_currency }} · {{ region_country_name }}, {{ region_currency_name }}"
+   title="Change country and currency · {{ region_country_name }}, {{ region_currency_name }}">
+  {% include "regions/flag.html" %}
+  <span>{{ region_country }} / {{ region_currency }}</span>
+</a>

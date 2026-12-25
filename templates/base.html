@@ -9,6 +9,7 @@
   <link rel="icon" href="{% static 'art/floppy.svg' %}" type="image/svg+xml">
   <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/dialup.css' %}">
+  <link rel="stylesheet" href="{% static 'css/regions.css' %}">
   <script defer src="{% static 'js/dialup.js' %}"></script>
   {% block extra_head %}{% endblock %}
 </head>
@@ -18,6 +19,7 @@
   <header class="mast">
     <div class="shell mast-inner">
       <a class="wordmark" href="{% url 'home' %}"><img src="{% static 'art/floppy.svg' %}" alt="" width="33" height="33">{{ site_name }}</a>
+      {% include "regions/selector.html" %}
       <nav aria-label="Main">
         {% block navigation %}
         {% if user.is_authenticated %}
@@ -45,7 +47,6 @@
   </main>
   <footer class="shell foot">
     <span>Made with <svg aria-label="love" role="img" width="16" height="14" viewBox="0 0 16 14"><path fill="#fb557f" stroke="currentColor" d="M3 1h3v2h4V1h3v2h2v5h-2v2h-2v2H9v1H7v-1H5v-2H3V8H1V3h2z"/></svg> and Django</span>
-    {% include "regions/selector.html" %}
     <a href="{% url 'privacy:policy' %}">Privacy</a>
     <a href="{% url 'privacy:cookies' %}">Cookies</a>
     <a href="{% url 'privacy:preferences' %}">Cookie settings</a>

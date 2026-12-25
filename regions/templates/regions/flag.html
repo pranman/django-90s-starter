@@ -1,0 +1,36 @@
+{% comment %}Small, locally drawn flags. Other countries use Unicode with the same visible ISO code.{% endcomment %}
+{% if region_country == "GB" %}
+  <svg class="region-flag" aria-hidden="true" viewBox="0 0 36 24" width="24" height="16">
+    <path fill="#012169" d="M0 0h36v24H0z"/>
+    <path stroke="#fff" stroke-width="5" d="m0 0 36 24M36 0 0 24"/>
+    <path stroke="#c8102e" stroke-width="2" d="m0 1.2 18 12m0-2.4 18 12M36-1.2 18 10.8M0 25.2l18-12"/>
+    <path stroke="#fff" stroke-width="8" d="M18 0v24M0 12h36"/>
+    <path stroke="#c8102e" stroke-width="4.8" d="M18 0v24M0 12h36"/>
+  </svg>
+{% elif region_country == "US" %}
+  <svg class="region-flag" aria-hidden="true" viewBox="0 0 39 26" width="24" height="16">
+    <path fill="#fff" d="M0 0h39v26H0z"/>
+    <path stroke="#b31942" stroke-width="2" d="M0 1h39M0 5h39M0 9h39M0 13h39M0 17h39M0 21h39M0 25h39"/>
+    <path fill="#0a3161" d="M0 0h16v14H0z"/>
+    <path stroke="#fff" stroke-dasharray="1.2 1.3" d="M1.15 1h15M1.15 4h15M1.15 7h15M1.15 10h15M1.15 13h15M2.4 2.5h12.5M2.4 5.5h12.5M2.4 8.5h12.5M2.4 11.5h12.5"/>
+  </svg>
+{% elif region_country == "FR" or region_country == "IE" or region_country == "IT" %}
+  <svg class="region-flag" aria-hidden="true" viewBox="0 0 24 16" width="24" height="16">
+    <path fill="{% if region_country == 'FR' %}#002654{% elif region_country == 'IE' %}#169b62{% else %}#009246{% endif %}" d="M0 0h8v16H0z"/>
+    <path fill="#fff" d="M8 0h8v16H8z"/>
+    <path fill="{% if region_country == 'FR' %}#ed2939{% elif region_country == 'IE' %}#ff883e{% else %}#ce2b37{% endif %}" d="M16 0h8v16h-8z"/>
+  </svg>
+{% elif region_country == "DE" or region_country == "NL" %}
+  <svg class="region-flag" aria-hidden="true" viewBox="0 0 27 18" width="24" height="16">
+    <path fill="{% if region_country == 'DE' %}#000{% else %}#ae1c28{% endif %}" d="M0 0h27v6H0z"/>
+    <path fill="{% if region_country == 'DE' %}#d00{% else %}#fff{% endif %}" d="M0 6h27v6H0z"/>
+    <path fill="{% if region_country == 'DE' %}#ffce00{% else %}#21468b{% endif %}" d="M0 12h27v6H0z"/>
+  </svg>
+{% elif region_country == "JP" %}
+  <svg class="region-flag" aria-hidden="true" viewBox="0 0 30 20" width="24" height="16">
+    <path fill="#fff" d="M0 0h30v20H0z"/>
+    <circle fill="#bc002d" cx="15" cy="10" r="6"/>
+  </svg>
+{% else %}
+  <span class="region-emoji" aria-hidden="true">{{ region_country_flag }}</span>
+{% endif %}

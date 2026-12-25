@@ -1,5 +1,6 @@
 """Remember only explicit preferences. Never infer residence from an IP address."""
 
+import pycountry
 from django.conf import settings
 
 
@@ -16,7 +17,14 @@ def preferred_currency(request):
 
 
 def preferences(request):
+    country = pycountry.countries.get(alpha_2=request.session.get("region_country", settings.DEFAULT_COUNTRY))
+    if country is None:
+        country = pycountry.countries.get(alpha_2=settings.DEFAULT_COUNTRY)
+    currency = preferred_currency(request)
     return {
-        "region_country": request.session.get("region_country", settings.DEFAULT_COUNTRY),
-        "region_currency": preferred_currency(request),
+        "region_country": country.alpha_2,
+        "region_country_name": country.name,
+        "region_country_flag": country.flag,
+        "region_currency": currency,
+        "region_currency_name": pycountry.currencies.get(alpha_3=currency).name,
     }
