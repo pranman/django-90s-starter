@@ -6,6 +6,7 @@ from uuid import UUID
 
 from django.apps import apps
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -58,6 +59,11 @@ def _receipt_id(request):
         return None
 
 
+def matches_receipt(request, consent_id):
+    """Match the signed cookie to a receipt. Check can_track separately for permission."""
+    return bool(isinstance(consent_id, UUID) and _receipt_id(request) == consent_id)
+
+
 def _active():
     return ConsentReceipt.objects.filter(
         revision=revision(), expires_at__gt=timezone.now(), revoked_at__isnull=True,
@@ -70,18 +76,26 @@ def current_consent(request):
     token = _receipt_id(request)
     result = Consent(decided=token == "reject")
     if isinstance(token, UUID):
-        receipt = _active().filter(pk=token, user_id=request.user.pk).first()
-        if receipt:
+        user_id = getattr(getattr(request, "user", None), "pk", None)
+        receipt = _active().filter(pk=token).first()
+        if receipt and receipt.user_id == user_id:
             result = Consent(receipt.pk, receipt.analytics, receipt.advertising, True)
+        elif receipt and user_id is None:
+            # Awaiting email verification or logged out. Do not leak or reuse the grant.
+            result = Consent(decided=True)
     request._privacy_consent = result
     return result
 
 
+@transaction.atomic
 def link_consent(request, user):
     """Bind an anonymous grant at signup/login. Never transfer it across accounts."""
     token = _receipt_id(request)
     if not isinstance(token, UUID) or not user.pk:
         return Consent(decided=token == "reject")
+    # Use the same lock order as erasure and preference changes.
+    if not get_user_model().objects.select_for_update().filter(pk=user.pk).exists():
+        return Consent()
     if has_pending_erasure(user):
         return Consent()
     _active().filter(pk=token, user__isnull=True).update(user=user)
@@ -89,7 +103,7 @@ def link_consent(request, user):
     result = Consent()
     if receipt:
         result = Consent(receipt.pk, receipt.analytics, receipt.advertising, True)
-    if request.user.pk == user.pk:
+    if getattr(getattr(request, "user", None), "pk", None) == user.pk:
         request._privacy_consent = result
     return result
 
@@ -122,7 +136,12 @@ def revoke(receipts):
 def set_choices(request, response, *, analytics=False, advertising=False):
     """Replace a grant. Replaying an old cookie cannot revive a withdrawn choice."""
     token = _receipt_id(request)
-    user = request.user if request.user.is_authenticated else None
+    user = None
+    if request.user.is_authenticated:
+        user = get_user_model().objects.select_for_update().filter(pk=request.user.pk).first()
+        if user is None:
+            # Account was deleted after authentication. Do not create an orphaned grant.
+            analytics = advertising = False
     if user:
         # Withdrawal is account-wide. A new grant applies to this browser only.
         revoke(ConsentReceipt.objects.filter(user=user))

@@ -1,4 +1,5 @@
 from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
 
 from allauth.account.models import EmailAddress
@@ -6,6 +7,8 @@ from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.core import mail
 from django.core.cache import cache
+from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +20,7 @@ from pages.models import SavedPick
 
 from .erasure import ReviewBlocked, open_request, resolve, withdraw_request
 from .models import AccountSession, ConsentReceipt, ErasureRequest
-from .services import COOKIE, can_track, current_consent, link_consent, revision
+from .services import COOKIE, can_track, current_consent, link_consent, matches_receipt, revision
 
 User = get_user_model()
 State = ErasureRequest.State
@@ -101,6 +104,12 @@ class ConsentTests(TestCase):
         with self.assertNumQueries(0):
             self.assertTrue(current_consent(request).advertising)
         self.assertFalse(link_consent(request, other).advertising)
+        anonymous = self.client.get(reverse("home"))
+        self.assertTrue(anonymous.context["consent"].decided)
+        self.assertIsNone(anonymous.context["consent"].id)
+        self.assertFalse(anonymous.context["consent"].advertising)
+        self.assertTrue(matches_receipt(anonymous.wsgi_request, receipt.pk))
+        self.assertFalse(matches_receipt(Client().get(reverse("home")).wsgi_request, receipt.pk))
         self.assertTrue(can_track(first.pk, receipt.pk))
         self.assertFalse(can_track(other.pk, receipt.pk))
         self.assertFalse(can_track(first.pk, "not-a-receipt"))
@@ -110,6 +119,17 @@ class ConsentTests(TestCase):
         device.force_login(first)
         device.post(reverse("privacy:consent"), {"action": "reject"})
         self.assertFalse(can_track(first.pk, receipt.pk))
+
+    def test_withdrawal_still_available_while_features_temporarily_disabled(self):
+        self.choose("accept")
+        value = self.client.cookies[COOKIE].value
+        with self.settings(ANALYTICS_ENABLED=False, ADVERTISING_ENABLED=False):
+            self.assertContains(
+                self.client.get(reverse("privacy:preferences")), "Withdraw any previous permissions"
+            )
+            self.choose("reject")
+        self.client.cookies[COOKIE] = value
+        self.assertFalse(self.client.get(reverse("home")).context["consent"].advertising)
 
     def test_expired_receipt_is_ignored(self):
         self.choose("accept")
@@ -240,3 +260,38 @@ class ErasureTests(TestCase):
         self.assertNotIn("sensitive provider detail", str(captured.output))
         self.assertNotIn(self.user.email, str(captured.output))
         self.assertTrue(withdraw_request(self.user))
+        self.client.force_login(self.reviewer)
+        path = reverse("privacy:review", args=[case.pk])
+        self.assertContains(self.client.get(path), "Check notification delivery")
+        challenge = self.client.post(path, {"notification_handled": "on"})
+        self.assertTrue(challenge.url.startswith(reverse("account_reauthenticate")))
+        self.client.post(challenge.url, {"password": self.password})
+        case.refresh_from_db()
+        self.assertFalse(case.notification_failed)
+        self.assertEqual(case.state, State.WITHDRAWN)
+
+
+class PrivacyRetentionTests(TestCase):
+    def test_preview_then_prune_preserves_live_records_and_follow_up(self):
+        now = timezone.now()
+        old = now - timedelta(days=91)
+        expired = ConsentReceipt.objects.create(revision=revision(), expires_at=old)
+        active = ConsentReceipt.objects.create(revision=revision(), expires_at=now + timedelta(days=1))
+        pending = ErasureRequest.objects.create(user=User.objects.create_user("open"), requested_at=old)
+        closed = ErasureRequest.objects.create(state=State.ERASED, closed_at=old)
+        recent = ErasureRequest.objects.create(state=State.PARTIAL, closed_at=now)
+        failed = ErasureRequest.objects.create(
+            state=State.WITHDRAWN, closed_at=old, notification_failed=True,
+        )
+        output = StringIO()
+        call_command("prune_privacy", stdout=output)
+        self.assertIn("Would delete 1 privacy.ConsentReceipt", output.getvalue())
+        self.assertIn("Would delete 1 privacy.ErasureRequest", output.getvalue())
+        self.assertTrue(ConsentReceipt.objects.filter(pk=expired.pk).exists())
+        self.assertTrue(ErasureRequest.objects.filter(pk=closed.pk).exists())
+        with self.assertRaises(CommandError):
+            call_command("prune_privacy", apply=True, closed_days=0, stdout=output)
+        for _ in range(2):
+            call_command("prune_privacy", apply=True, stdout=output)
+        self.assertEqual(ConsentReceipt.objects.get().pk, active.pk)
+        self.assertCountEqual(ErasureRequest.objects.all(), [pending, recent, failed])

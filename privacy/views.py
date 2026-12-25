@@ -81,6 +81,14 @@ class ReviewForm(forms.Form):
 @reauthentication_required(allow_get=True)
 def review(request, pk):
     case = get_object_or_404(ErasureRequest.objects.select_related("user"), pk=pk)
+    if case.notification_failed:
+        if request.method == "POST" and request.POST.get("notification_handled") == "on":
+            ErasureRequest.objects.filter(pk=pk, notification_failed=True).update(
+                notification_failed=False
+            )
+            messages.info(request, "Notification follow-up complete.")
+            return redirect("privacy:review", pk=pk)
+        return render(request, "privacy/review.html", {"case": case})
     if not case.user_id:
         messages.info(request, "This request has already closed.")
         return redirect("admin:privacy_erasurerequest_changelist")

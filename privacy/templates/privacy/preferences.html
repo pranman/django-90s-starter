@@ -25,6 +25,10 @@
       </form>
     {% else %}
       <p class="notice">Only essential storage is in use. Optional tracking is turned off.</p>
+      <form method="post" action="{% url 'privacy:consent' %}">
+        {% csrf_token %}
+        <button class="button" type="submit" name="action" value="reject">Withdraw any previous permissions</button>
+      </form>
     {% endif %}
     <div class="row">
       <a href="{% url 'privacy:cookies' %}">Cookie details</a>

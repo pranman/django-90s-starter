@@ -28,6 +28,7 @@ class ErasureRequestAdmin(admin.ModelAdmin):
 
     @admin.display(description="Review")
     def review(self, obj):
-        if obj.user_id:
-            return format_html('<a href="{}">Review request</a>', reverse("privacy:review", args=[obj.pk]))
+        if obj.user_id or obj.notification_failed:
+            label = "Review request" if obj.user_id else "Check notification"
+            return format_html('<a href="{}">{}</a>', reverse("privacy:review", args=[obj.pk]), label)
         return "Closed"

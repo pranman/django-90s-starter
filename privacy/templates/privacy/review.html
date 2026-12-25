@@ -5,13 +5,22 @@
   <div class="titlebar pink">privacy-admin.exe</div>
   <div class="body stack">
     <h1>Review deletion</h1>
-    <p>Account <strong>{{ case.user.email }}</strong> · Request {{ case.id }} · {{ case.requested_at }}</p>
+    <p>{% if case.user_id %}Account <strong>{{ case.user.email }}</strong> · {% endif %}Request {{ case.id }} · {{ case.requested_at }}</p>
+    {% if case.notification_failed %}
+    <p class="notice error">Check notification delivery. Use your private case record to follow up with the requester and the privacy team.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <label><input type="checkbox" name="notification_handled" required> I completed and documented notification follow-up.</label>
+      <button type="submit" class="button">Mark follow-up complete</button>
+    </form>
+    {% else %}
     <p class="notice">Erasure is permanent. Check Stripe, open Checkout sessions, newsletter deliveries, advertising providers, other processors, exports, logs and backups. Follow your retention policy before submitting.</p>
     <form method="post" class="stack">
       {% csrf_token %}
       {{ form.as_div }}
       <button type="submit" class="button danger">Apply final decision</button>
     </form>
+    {% endif %}
     <a href="{% url 'admin:privacy_erasurerequest_changelist' %}">Return without changes</a>
   </div>
 </section>
