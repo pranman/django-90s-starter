@@ -111,3 +111,15 @@ jobs:
         run: |
           export NEWSLETTER_SIGNING_KEY="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(64))')"
           .venv/bin/python manage.py check --deploy --fail-level WARNING
+          .venv/bin/python manage.py collectstatic --noinput --verbosity 0
+          .venv/bin/python manage.py shell <<'PY'
+          from django.templatetags.static import static
+          from django.test import Client
+
+          client = Client(HTTP_HOST="app.example.org")
+          assert client.get("/").status_code == 301
+          page = client.get("/", secure=True)
+          assert page.status_code == 200
+          asset = static("css/dialup.css")
+          assert asset != "/static/css/dialup.css" and asset.encode() in page.content
+          PY
