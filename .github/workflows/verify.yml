@@ -22,7 +22,9 @@ jobs:
         include:
           - {os: ubuntu-24.04, python: '3.12'}
           - {os: windows-2025, python: '3.13'}
-          - {os: macos-15, python: '3.14'}
+          # Exercise Intel on pushes and Apple Silicon on manual runs.
+          - os: ${{ github.event_name == 'workflow_dispatch' && 'macos-15' || 'macos-15-intel' }}
+            python: '3.14'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
