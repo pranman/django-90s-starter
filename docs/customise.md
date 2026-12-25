@@ -2,6 +2,8 @@
 
 Keep the account, billing and communication apps separate from your product. The example product lives in `pages/`. A new repository created from this template gets its own database, settings, customers and consent records.
 
+If you already have a Django project, start with [one panel in your existing layout](existing-app.md).
+
 ## Change the brand
 
 1. Set `DJANGO_SITE_NAME` in the environment and restart. The header, account email subjects and page titles share this value.

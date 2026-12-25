@@ -46,6 +46,8 @@ Use a valid email for the administrator and verify it through the same email flo
 
 ## What you can reuse
 
+Starting fresh? [Build a paid app with the included example](docs/customise.md). For a project that already has users and billing, [bring the window layout into your existing Django app](docs/existing-app.md) one page at a time.
+
 | Part | Included |
 | --- | --- |
 | Dial-up | Shared Django templates, original pixel art, responsive forms, keyboard focus and three palettes |

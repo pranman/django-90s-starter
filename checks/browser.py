@@ -67,8 +67,43 @@ class BrowserTests(StaticLiveServerTestCase):
                         finally:
                             context.close()
                 self.no_javascript(browser)
+                self.optional_controls(browser)
             finally:
                 browser.close()
+
+    def optional_controls(self, browser):
+        page = browser.new_page()
+        errors = []
+        page.on("pageerror", errors.append)
+        script = Path(__file__).resolve().parents[1] / "static/js/dialup.js"
+        try:
+            page.set_content('<html data-theme="host"><button data-mode hidden>Night</button>')
+            page.add_script_tag(path=script)
+            expect(page.locator("[data-mode]")).to_be_hidden()
+            expect(page.locator("html")).to_have_attribute("data-theme", "host")
+            self.assertFalse(errors)
+            for control in ("", "data-mode", 'data-colour="night"'):
+                with self.subTest(control=control):
+                    button = f"<button {control}>Night</button>" if control else ""
+                    page.set_content(
+                        '<html data-theme="host"><div id="dialup"><div data-play hidden>'
+                        f"{button}<button data-reset>Reset</button></div>"
+                        "<div data-switches></div></div>"
+                    )
+                    page.add_script_tag(path=script)
+                    expect(page.locator("html")).to_have_attribute("data-theme", "host")
+                    if control:
+                        night = page.get_by_role("button", name="Night")
+                        night.click()
+                        expect(night).to_have_attribute("aria-pressed", "true")
+                        expect(page.locator("html")).to_have_attribute("data-theme", "night")
+                    page.get_by_role("button", name="Reset").click()
+                    expect(page.locator("html")).to_have_attribute(
+                        "data-theme", "day" if control else "host"
+                    )
+                    self.assertFalse(errors)
+        finally:
+            page.close()
 
     def local_page(self, context, errors):
         def guard(route):
