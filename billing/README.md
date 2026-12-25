@@ -2,29 +2,53 @@
 
 The free workflow runs without credentials. Pro uses one recurring subscription per customer. Checkout and the customer portal are hosted by Stripe. Django never receives card numbers.
 
+## Try Dial-up Pro
+
+After [local setup](../README.md#start-locally), open [Plans](http://127.0.0.1:8000/billing/) and choose **Try checkout**. Compare the fixed monthly prices of **£9.99**, **US$12.99** and **€11.99**. The flag menu sets your default currency. The three price buttons only change this preview.
+
+**Simulate payment** shows a receipt without taking card details, calling Stripe, recording a purchase or unlocking Pro. Use **Cancel** to go back or **Try again** to repeat the flow. [See the phone layout](../docs/checkout.png).
+
+The walkthrough requires `DJANGO_DEBUG=true` and empty Stripe credentials and price settings. Set `BILLING_DEMO_ENABLED=false` to hide it. Adding a sandbox key also hides it. Stripe Checkout stays off until you have configured both prices and the webhook secret.
+
+To check the amounts offline, activate the project environment with `source .venv/bin/activate` on macOS or Linux, or `.venv\Scripts\Activate.ps1` in PowerShell. Run this from the repository root.
+
+```sh
+python manage.py setup_test_product
+```
+
 ## Run in a Stripe sandbox
 
-1. Create a dedicated Stripe sandbox. Create one product with a fixed recurring Price for each supported currency. Enable the [customer portal](https://docs.stripe.com/customer-management/integrate-customer-portal) for updating payments, viewing invoices and cancelling. Turn on [one subscription per customer](https://docs.stripe.com/payments/checkout/limit-subscriptions) as an extra guard. Leave product switching, usage billing and trials off.
-2. [Sign into the Stripe CLI](https://docs.stripe.com/stripe-cli) and forward v1 snapshot events to the local server. Include the final slash. The CLI prints a **local** webhook signing secret.
+Complete [local setup](../README.md#start-locally) first and [activate the virtual environment](../README.md#management-commands). Use the private development server on this computer for the Stripe test. The guest-only Wi-Fi preview has no access to your credentials and cannot receive Stripe events.
+
+1. Choose a [Stripe sandbox](https://docs.stripe.com/testing) and add its [secret key](https://docs.stripe.com/keys) to the existing local `.env`. Keep the generated Django secret. Replace the placeholder below and leave `STRIPE_PRICE_ID` and `STRIPE_PRICES` empty for initial setup. Never commit this file.
+
+   ```dotenv
+   DJANGO_DEBUG=true
+   STRIPE_LIVE_MODE=false
+   STRIPE_SECRET_KEY=sk_test_REPLACE
+   ```
+
+2. In the activated environment, run the following command to create **Dial-up Pro** and the three [monthly prices](https://docs.stripe.com/api/prices/create) in that sandbox. A restricted test key needs permission to read and write Products and Prices for this step.
+
+   ```sh
+   python manage.py setup_test_product --create
+   ```
+
+   Copy the printed `STRIPE_PRICES=GBP:price_…,USD:price_…,EUR:price_…` line into `.env`. Use the actual IDs printed by the command. Running it again reuses matching records and fills in missing prices. It refuses conflicting products or prices and never rewrites your file. For a custom plan, skip the command and supply your own recurring Price IDs. For a single currency, use `STRIPE_PRICE_ID` for the default currency instead.
+
+3. In a separate terminal, [sign into the Stripe CLI](https://docs.stripe.com/cli) for the **same sandbox** and leave this listener running. Keep the trailing slash.
 
    ```sh
    stripe listen --forward-to http://127.0.0.1:8000/billing/webhook/
    ```
 
-3. Set the following variables in your private `.env` using sandbox values. For a single currency you can set `STRIPE_PRICE_ID` for the default currency instead of `STRIPE_PRICES`.
+   Set `STRIPE_WEBHOOK_SECRET` in `.env` to the listener’s `whsec_…` signing secret. If you change the local port, use that port for both the listener and Django.
 
-   ```dotenv
-   DJANGO_SITE_URL=http://127.0.0.1:8000
-   DEFAULT_COUNTRY=GB
-   DEFAULT_CURRENCY=GBP
-   STRIPE_LIVE_MODE=false
-   STRIPE_SECRET_KEY=sk_test_REPLACE
-   STRIPE_WEBHOOK_SECRET=whsec_REPLACE
-   STRIPE_PRICES=GBP:price_REPLACE1,EUR:price_REPLACE2
-   ```
+4. Enable the [customer portal](https://docs.stripe.com/customer-management/integrate-customer-portal) for payments, invoices and cancellations. Enable [one subscription per customer](https://docs.stripe.com/payments/checkout/limit-subscriptions). Leave product switching, usage billing and trials off.
 
-4. Restart Django. Verify a new account, pick a currency and choose **Plans → Continue to Stripe**. Complete Checkout with a [Stripe test card](https://docs.stripe.com/testing), then check access at `/app/pro/`. Test cancellation, renewal, failed renewal and recovery. Synthetic CLI fixtures for unrelated customers are ignored. Automated tests use signed local fixtures and a mocked Stripe client.
-5. Open the flag at the top of the page and switch currency. Confirm that an existing subscription keeps its original currency. The flag represents the country preference. The billing currency is a separate selection. Checkout collects a billing address. Configure applicable Stripe tax and legal settings before offering a paid plan.
+5. Restart with `python bootstrap.py dev`. Create a local account, open the verification link printed in the Django terminal and sign in. Select a currency at the top and choose **Plans → Continue to Stripe**. Check the amount on Stripe and complete Checkout with a [test card](https://docs.stripe.com/testing). The signed webhook should unlock [Pro](http://127.0.0.1:8000/app/pro/). If access stays locked, check that the CLI shows a successful delivery for this customer. Unrelated synthetic CLI events are ignored.
+
+Try cancellation, renewal, failed renewal and recovery. Use a fresh account to test another currency. Switching the flag menu keeps an existing subscription in its original currency. Country and currency are independent preferences. Checkout collects a billing address. Review tax and legal settings before offering paid access.
 
 ## What grants access
 

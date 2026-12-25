@@ -26,7 +26,7 @@ Setup creates a virtual environment, installs pinned dependencies, generates a p
 
 1. Try **Day trips** or **Music**. Switch to Peach or Night and enter a screen name. The theme stays in this tab. The greeting is temporary.
 2. **Create account** with a test address. Open the verification link printed by the server, confirm, then sign in. To save local messages in private files instead, add `DJANGO_DEV_FILE_MAIL=1` to `.env` and restart. Check `.local-mail/` for the latest message.
-3. **Save pick** adds an item to your workspace. Sign in as another user to see a separate list. The Pro JSON download requires an active subscription. See the [Stripe sandbox walkthrough](billing/README.md).
+3. **Save pick** adds an item to your workspace. Sign in as another user to see a separate list. Open **Plans → Try checkout** for a [card-free demo](docs/checkout.png) at £9.99, US$12.99 or €11.99 per month. To unlock the Pro export with a test subscription, follow the [Stripe sandbox walkthrough](billing/README.md#run-in-a-stripe-sandbox).
 4. Use the flag at the top to change your country and currency. On your first visit, the cookie window offers **Essential**, **Analytics** and **Marketing**. Only essential storage starts on. Reopen the window from **Cookie settings** in the footer to review or withdraw your choices. Optional services stay off until configured, and changes to recipients require a fresh opt-in.
 5. Sign up separately for the newsletter. Confirm the link in the local email. A staff member can then draft, review and queue a local preview in Django admin. [Try a campaign](docs/newsletter.md).
 
@@ -36,12 +36,13 @@ Activate the virtual environment with `source .venv/bin/activate` or `.venv\Scri
 
 ```sh
 python manage.py createsuperuser
+python manage.py setup_test_product
 python manage.py test
 python manage.py makemigrations --check --dry-run
 python manage.py check
 ```
 
-Use a valid email for the administrator and verify it through the same email flow. Visit [the local admin](http://127.0.0.1:8000/admin/).
+Use a valid email for the administrator and verify it through the same email flow. Visit [the local admin](http://127.0.0.1:8000/admin/). The product command previews monthly prices offline. Only the explicit `--create` option writes to a Stripe sandbox.
 
 ## What you can reuse
 
