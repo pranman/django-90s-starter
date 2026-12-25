@@ -1,7 +1,7 @@
 """Review a fixed audience and queue one independently retryable message per recipient."""
+import json
 from datetime import timedelta
 from hashlib import sha256
-import json
 
 from django.conf import settings
 from django.core import signing

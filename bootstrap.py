@@ -2,11 +2,11 @@
 """Prepare the local development environment or start Django."""
 import argparse
 import os
-from pathlib import Path
 import secrets
 import subprocess
 import sys
 import venv
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 VENV = ROOT / ".venv"
@@ -16,17 +16,15 @@ PYTHON = VENV / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 def create_local_settings(path):
     """Never replace an existing file, even on concurrent setup runs."""
     try:
-        file = open(
+        with open(
             path, "x", encoding="utf-8", opener=lambda p, flags: os.open(p, flags, 0o600)
-        )
+        ) as file:
+            file.write("# Local development only. Keep this file private.\n")
+            file.write(f"DJANGO_SECRET_KEY={secrets.token_urlsafe(64)}\n")
+            file.write("DJANGO_DEBUG=true\n")
     except FileExistsError:
         if not path.is_file():
             raise
-        return
-    with file:
-        file.write("# Local development only. Keep this file private.\n")
-        file.write(f"DJANGO_SECRET_KEY={secrets.token_urlsafe(64)}\n")
-        file.write("DJANGO_DEBUG=true\n")
 
 
 def run(*args):

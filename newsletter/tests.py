@@ -1,13 +1,14 @@
 """Public consent, staff approvals and provider integration, with no outbound I/O."""
-from base64 import b64encode
-from datetime import timedelta
 import hmac
-from io import StringIO
 import json
 import time
+from base64 import b64encode
+from datetime import timedelta
+from io import StringIO
 from unittest.mock import patch
 from urllib.parse import urlsplit
 
+import requests
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -18,7 +19,6 @@ from django.db import IntegrityError, transaction
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
-import requests
 
 from . import campaigns, consent
 from .mail import DeliveryError
