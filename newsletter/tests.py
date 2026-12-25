@@ -174,6 +174,7 @@ class CampaignTests(TestCase):
         data["csrfmiddlewaretoken"] = str(preview.context["csrf_token"])
         queued = client.post(url, data, follow=True)
         self.assertContains(queued, "Queued (1)")
+        self.assertContains(queued, "Queued 1 delivery")
         self.assertNotContains(queued, "Review saved draft")
         self.assertEqual(Delivery.objects.get().campaign.queued_by, editor)
         self.assertFalse(mail.outbox)
@@ -182,6 +183,28 @@ class CampaignTests(TestCase):
         self.assertEqual(mail.outbox[0].to, [RECIPIENT])
         self.assertIn(draft.body, mail.outbox[0].body)
         self.assertEqual(Delivery.objects.get().status, Delivery.Status.PREVIEW)
+
+    def test_editor_without_send_permission_can_preview_but_cannot_queue(self):
+        editor = get_user_model().objects.create_user("author", is_staff=True)
+        editor.user_permissions.add(Permission.objects.get(
+            content_type__app_label="newsletter", codename="change_campaign",
+        ))
+        self.client.force_login(editor)
+        url = reverse("admin:newsletter_campaign_review", args=[self.draft.pk])
+        preview = self.client.get(url)
+        self.assertContains(preview, "Preview only")
+        self.assertContains(preview, self.draft.body)
+        self.assertNotContains(preview, "Queue local preview")
+        data = {"approve": "yes", "token": preview.context["review_token"]}
+        self.assertEqual(self.client.post(url, data).status_code, 403)
+        self.assertFalse(Delivery.objects.exists())
+
+    def test_local_preview_never_uses_external_mail_backend(self):
+        self.queue()
+        with self.settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"):
+            with patch("newsletter.campaigns.EmailMessage.send") as send:
+                self.assertEqual(campaigns.dispatch(campaigns.claim()), Delivery.Status.CHECK)
+                send.assert_not_called()
 
     def test_review_requires_explicit_approval_and_freezes_selection(self):
         consent.prepare_subscription("pending@example.org")

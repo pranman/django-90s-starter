@@ -10,6 +10,8 @@
   </fieldset>
   {% if not enabled %}
     <p>Sending is disabled. Your draft is saved.</p>
+  {% elif not can_send %}
+    <p>Preview only. Ask an editor with permission to send newsletters to approve this draft.</p>
   {% elif not count %}
     <p>No confirmed subscribers yet.</p>
   {% else %}

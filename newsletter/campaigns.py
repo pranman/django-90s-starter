@@ -15,6 +15,12 @@ from .consent import link
 from .mail import DeliveryError, send_one
 from .models import Campaign, Delivery, Subscriber
 
+LOCAL_BACKENDS = {
+    "django.core.mail.backends.console.EmailBackend",
+    "django.core.mail.backends.filebased.EmailBackend",
+    "django.core.mail.backends.locmem.EmailBackend",
+}
+
 
 class ReviewError(Exception):
     pass
@@ -139,7 +145,10 @@ def dispatch(claimed):
         or not subscriber.confirmed_at or not subscriber.email
     ):
         row.status = Delivery.Status.SKIPPED
-    elif not settings.NEWSLETTER_ENABLED or _preview() != campaign.preview_only:
+    elif (
+        not settings.NEWSLETTER_ENABLED or _preview() != campaign.preview_only
+        or (campaign.preview_only and settings.EMAIL_BACKEND not in LOCAL_BACKENDS)
+    ):
         row.status, row.last_error = Delivery.Status.CHECK, "Mail mode changed"
     elif now - row.first_attempt_at >= timedelta(hours=23):
         # Resend's idempotency keys expire after 24 hours. Never blindly resend.

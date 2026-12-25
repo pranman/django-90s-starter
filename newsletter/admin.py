@@ -78,7 +78,12 @@ class CampaignAdmin(admin.ModelAdmin):
 
     def review_view(self, request, pk):
         campaign = get_object_or_404(Campaign, pk=pk)
-        if not request.user.has_perms(["newsletter.change_campaign", "newsletter.send_campaign"]):
+        if not self.has_view_permission(request, campaign):
+            raise PermissionDenied
+        can_send = self.has_change_permission(request, campaign) and request.user.has_perm(
+            "newsletter.send_campaign"
+        )
+        if request.method == "POST" and not can_send:
             raise PermissionDenied
         if campaign.queued_at:
             return redirect("admin:newsletter_campaign_change", pk)
@@ -88,13 +93,15 @@ class CampaignAdmin(admin.ModelAdmin):
             except ReviewError as exc:
                 self.message_user(request, str(exc), level=messages.ERROR)
             else:
-                self.log_change(request, campaign, f"Approved {count} newsletter deliveries.")
-                self.message_user(request, f"Queued {count} deliveries. Run deliver_newsletters to process.")
+                unit = "delivery" if count == 1 else "deliveries"
+                self.log_change(request, campaign, f"Approved {count} newsletter {unit}.")
+                self.message_user(request, f"Queued {count} {unit} for the newsletter worker.")
                 return redirect("admin:newsletter_campaign_change", pk)
         return TemplateResponse(request, "admin/newsletter/campaign/review.html", {
             **self.admin_site.each_context(request),
             "title": "Review newsletter",
             "campaign": campaign,
+            "can_send": can_send,
             "enabled": settings.NEWSLETTER_ENABLED,
             **review(campaign, request.user),
         })
