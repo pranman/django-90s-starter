@@ -1,0 +1,7 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Sign in{% endblock %}
+{% block panel %}
+  <h1>Sign in</h1>
+  {% include "accounts/form.html" with submit_label="Sign in" %}
+  <p>New to {{ site_name }}? <a href="{{ signup_url }}">Create an account</a></p>
+{% endblock %}

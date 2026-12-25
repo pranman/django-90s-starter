@@ -1,0 +1,8 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Confirm your password{% endblock %}
+{% block panel %}
+  <h1>Confirm your password</h1>
+  <p>Enter your current password to continue making this change.</p>
+  {% include "accounts/form.html" with submit_label="Confirm password" %}
+  <a href="{% url 'accounts:profile' %}">Back to profile</a>
+{% endblock %}

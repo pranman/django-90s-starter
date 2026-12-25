@@ -1,0 +1,13 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Verify your email{% endblock %}
+{% block panel %}
+  <h1>Verify your email</h1>
+  {% if confirmation and can_confirm %}
+    <p>Confirm that you want to use <strong>{{ confirmation.email_address.email }}</strong> to sign in to {{ site_name }}.</p>
+    <p class="notice">Only confirm if you requested this yourself and know the account password.</p>
+    {% include "accounts/form.html" with submit_label="Verify email" %}
+  {% else %}
+    <p>This link is invalid, expired or already used.</p>
+    <a href="{% url 'accounts:login' %}">Return to sign in</a>
+  {% endif %}
+{% endblock %}

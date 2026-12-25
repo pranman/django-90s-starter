@@ -1,0 +1,6 @@
+<form method="post" class="stack">
+  {% csrf_token %}
+  {{ redirect_field }}
+  {{ form.as_div }}
+  <button type="submit" class="button primary">{{ submit_label }}</button>
+</form>

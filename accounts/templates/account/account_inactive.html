@@ -1,0 +1,7 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Account inactive{% endblock %}
+{% block panel %}
+  <h1>Account inactive</h1>
+  <p>Please contact the site administrator for help with this account.</p>
+  <a href="{% url 'home' %}">Back home</a>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Change email{% endblock %}
+{% block panel %}
+  <h1>Change email</h1>
+  {% if current_emailaddress %}
+    <p>Keep signing in with <strong>{{ current_emailaddress.email }}</strong> until you verify your new address.</p>
+  {% endif %}
+  {% if new_emailaddress %}
+    <p class="notice">Waiting for verification from {{ new_emailaddress.email }}.</p>
+    <form method="post" class="row">
+      {% csrf_token %}
+      <input type="hidden" name="email" value="{{ new_emailaddress.email }}">
+      <button type="submit" name="action_send" class="button">Resend link</button>
+      {% if current_emailaddress %}
+        <button type="submit" name="action_remove" class="button">Cancel change</button>
+      {% endif %}
+    </form>
+  {% endif %}
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit" name="action_add" class="button primary">Send verification link</button>
+  </form>
+  <a href="{% url 'accounts:profile' %}">Back to profile</a>
+{% endblock %}

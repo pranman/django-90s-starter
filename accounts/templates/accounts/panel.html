@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{% block account_title %}Account{% endblock %} · {{ site_name }}{% endblock %}
+{% block content %}
+<section class="window compact">
+  <div class="titlebar">account.exe</div>
+  <div class="body stack">
+    {% block panel %}{% endblock %}
+  </div>
+</section>
+{% endblock %}

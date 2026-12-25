@@ -1,0 +1,15 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Your profile{% endblock %}
+{% block panel %}
+  <h1>Your profile</h1>
+  <p>Signed in as <strong>{{ user.email }}</strong></p>
+  {% include "accounts/form.html" with submit_label="Save profile" %}
+  <div class="row">
+    <a href="{% url 'account_email' %}">Change email</a>
+    <a href="{% url 'account_change_password' %}">Change password</a>
+  </div>
+  <form method="post" action="{% url 'accounts:logout' %}">
+    {% csrf_token %}
+    <button type="submit" class="button">Sign out</button>
+  </form>
+{% endblock %}

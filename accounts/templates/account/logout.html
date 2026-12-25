@@ -1,0 +1,8 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Sign out{% endblock %}
+{% block panel %}
+  <h1>Sign out?</h1>
+  <p>You’re signed in as {{ user.email }}.</p>
+  {% include "accounts/form.html" with submit_label="Sign out" %}
+  <a href="{% url 'workspace' %}">Stay signed in</a>
+{% endblock %}

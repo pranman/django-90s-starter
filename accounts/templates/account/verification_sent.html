@@ -1,0 +1,8 @@
+{% extends "accounts/panel.html" %}
+{% block account_title %}Check your email{% endblock %}
+{% block panel %}
+  <h1>Check your email</h1>
+  <p>Follow the instructions in your inbox to finish setting up your account. Verification links expire after 24 hours.</p>
+  <p class="muted">No message? Check your spam folder. Wait a few minutes, then sign in again to request a new link.</p>
+  <a class="button primary" href="{% url 'accounts:login' %}">Back to sign in</a>
+{% endblock %}
