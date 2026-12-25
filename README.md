@@ -5,7 +5,7 @@
 
 A retro Django starter template for subscription apps. It pairs a 90s desktop design with verified accounts, Stripe billing, a newsletter editor and a private workspace. All the art, CSS and JavaScript ship locally. There is no Node or Tailwind build.
 
-**[Use this template](https://github.com/pranman/django-90s-starter/generate)** · [Phone preview](docs/mobile.png) · [Build your own app](docs/customise.md) · [Stripe](billing/README.md) · [Email](docs/newsletter.md)
+**[Use this template](https://github.com/pranman/django-90s-starter/generate)** · [Phone preview](docs/mobile.png) · [Cookie popup](docs/cookies.png) · [Build your own app](docs/customise.md) · [Stripe](billing/README.md) · [Email](docs/newsletter.md)
 
 ![The Dial-up home page with a smiling pixel computer, day trips, music recommendations and a theme picker](docs/home.png)
 
