@@ -1,4 +1,6 @@
 import re
+import time
+from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from allauth.account.models import EmailAddress
@@ -158,7 +160,12 @@ class AccountTests(TestCase):
                                            "reset_password": "1/m/ip"})
     def test_auth_rate_limits_ignore_untrusted_forwarded_addresses(self):
         for name in ("accounts:signup", "accounts:login", "account_reset_password"):
-            data = {"email": "reader@example.org"}
-            self.client.post(reverse(name), data)
-            response = self.client.post(reverse(name), data, HTTP_X_FORWARDED_FOR="192.0.2.10")
-            self.assertContains(response, "Too many requests", status_code=429)
+            # Keep allauth and Django's cache in the same minute even on slow CI hosts.
+            with self.subTest(route=name), patch("time.time", return_value=time.time()):
+                data = {"email": self.email}
+                first = self.client.post(reverse(name), data)
+                self.assertIn(first.status_code, (200, 302))
+                response = self.client.post(
+                    reverse(name), data, HTTP_X_FORWARDED_FOR="192.0.2.10"
+                )
+                self.assertContains(response, "Too many requests", status_code=429)
